@@ -3,7 +3,7 @@
 # Uso: atualizar.sh /root/apprg-fonte.tgz — troca o código, aplica migrações novas, atualiza as funções, compila e troca o site.
 # Se algo falhar, volta sozinho ao código, às funções e ao site anteriores. Limpa só o cache de compilação do próprio APPRG.
 # O corpo é um bloco só entre chaves: o arquivo substitui a si mesmo no meio da execução.
-set -euo pipefail
+set -Eeuo pipefail
 {
 PACOTE=${1:-/root/apprg-fonte.tgz}; R=/opt/apprg; A=$R/app; V=scripts/vps/apprg-vps; FN=$R/supabase/volumes/functions
 [ -s "$PACOTE" ] || { echo "pacote não encontrado: $PACOTE"; exit 1; }
@@ -15,6 +15,7 @@ rm -rf $A/fonte.antigo; [ -d $A/fonte ] && mv $A/fonte $A/fonte.antigo; mv $A/fo
 rm -rf $R/funcoes.antigas; mkdir -p $R/funcoes.antigas; cp -r $FN/. $R/funcoes.antigas/
 docker image inspect apprg-app:atual >/dev/null 2>&1 && docker tag apprg-app:atual apprg-app:anterior
 voltar() {
+  trap - ERR
   echo "FALHOU ($1): voltando à versão anterior"
   rm -rf $A/fonte; [ -d $A/fonte.antigo ] && mv $A/fonte.antigo $A/fonte
   rm -rf $FN.tmp && cp -r $R/funcoes.antigas $FN.tmp && rm -rf $FN && mv $FN.tmp $FN
@@ -24,6 +25,7 @@ voltar() {
   fi
   exit 1
 }
+trap 'voltar "erro inesperado na atualização"' ERR
 cp $A/fonte/$V/{migrar.sh,atualizar.sh,montar-app.sh,funcoes.sh,instalar-base.py,backup.sh,restaurar-teste.sh,enviar-copia.sh} $R/; chmod 700 $R/*.sh $R/*.py
 cp $A/fonte/$V/Dockerfile $A/Dockerfile; cp $A/fonte/$V/compose.yml $A/compose.yml
 install -m 644 $A/fonte/$V/cron $R/cron.modelo

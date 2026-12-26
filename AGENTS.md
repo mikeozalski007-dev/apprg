@@ -12,3 +12,7 @@
 - Text uses Raleway with lining numerals set on `body`, and form fields are 16px on iOS: old-style digits looked misaligned and smaller fields make Safari zoom the page.
 - Crop settings hold four regions per sheet, shown in this order: `front`, `back` (labelled "Meio"), `extra` (labelled "Verso", width 0 = absent) and `qr`; only the QR is left unrotated.
 - The signature stamp draws vector text with Source Sans 3 (subset fonts in `src/assets/fonts`, embedded through `@pdf-lib/fontkit`) on a 388-wide grid copied from the reference image: keeps signed PDFs sharp and identical to the gov.br stamp.
+
+## VPS deployment
+- APPRG's intended production is the owner's shared Contabo VPS under `/opt/apprg`; deploy committed source only with `scripts/vps/enviar.sh` after migration blockers are resolved, because Lovable is retained for editing and the owner must confirm cutover before retiring Cloud.
+- VPS changes must be scoped to APPRG resources; append/validate/reload only its block in the shared Caddy, never restart or alter other apps, and never run global Docker cleanup, because the VPS hosts unrelated production systems.
