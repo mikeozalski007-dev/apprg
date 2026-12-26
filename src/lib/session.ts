@@ -48,8 +48,20 @@ export function getSession(): UserDoc | null {
   }
 }
 
-/** Saves what the server released after sign-in (or after the face was confirmed). */
-export function saveLogin(doc: UserDoc, cropSettings: unknown) {
+const DOCS_KEY = "rg_documents";
+const CROPS_KEY = "rg_crops";
+
+type DocKind = "rg" | "cnh";
+
+export interface LoginExtras {
+  /** Every document this login opens (RG and/or CNH Náutica), released together. */
+  documents?: UserDoc[] | null;
+  /** Crop settings of each document type. */
+  crops?: Partial<Record<DocKind, unknown>> | null;
+}
+
+/** Makes one document the one shown by the app (document screen, name, signer). */
+function activate(doc: UserDoc, cropSettings: unknown) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(doc));
   if (cropSettings) localStorage.setItem("rg_crop_settings", JSON.stringify(cropSettings));
   else localStorage.removeItem("rg_crop_settings");
@@ -59,6 +71,46 @@ export function saveLogin(doc: UserDoc, cropSettings: unknown) {
   } else {
     localStorage.removeItem("rg_needs_processing");
   }
+}
+
+/** Saves what the server released after sign-in (or after the face was confirmed). */
+export function saveLogin(doc: UserDoc, cropSettings: unknown, extras?: LoginExtras) {
+  activate(doc, cropSettings);
+  const docs = extras?.documents?.filter((d) => d && d.id) ?? [];
+  if (docs.length > 0) localStorage.setItem(DOCS_KEY, JSON.stringify(docs));
+  else localStorage.removeItem(DOCS_KEY);
+  if (extras?.crops) localStorage.setItem(CROPS_KEY, JSON.stringify(extras.crops));
+  else localStorage.removeItem(CROPS_KEY);
+}
+
+/** Documents the login opens, for the wallet: RG first, then CNH Náutica. */
+export function getDocuments(): UserDoc[] {
+  try {
+    const raw = localStorage.getItem(DOCS_KEY);
+    const list = raw ? (JSON.parse(raw) as UserDoc[]) : [];
+    if (Array.isArray(list) && list.length > 0) return list;
+  } catch {
+    localStorage.removeItem(DOCS_KEY);
+  }
+  const current = getSession();
+  return current ? [current] : [];
+}
+
+/** Opens one of the wallet's documents; false when it is not one of them. */
+export function selectDocument(id: string): boolean {
+  const doc = getDocuments().find((d) => d.id === id);
+  if (!doc) return false;
+  let crop: unknown = null;
+  try {
+    const crops = JSON.parse(localStorage.getItem(CROPS_KEY) ?? "null") as Partial<Record<DocKind, unknown>> | null;
+    crop = crops?.[doc.document_type === "cnh" ? "cnh" : "rg"] ?? null;
+  } catch { /* no crop */ }
+  if (!crop && getSession()?.id === doc.id) {
+    // Older session saved before the wallet held several documents: keep its crop.
+    return true;
+  }
+  activate(doc, crop);
+  return true;
 }
 
 export function isExpired(doc: UserDoc): boolean {
@@ -90,16 +142,16 @@ export function clearFaceToken() {
 }
 
 export function logout() {
-  const doc = getSession();
+  const ids = new Set(getDocuments().map((d) => d.id));
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(DOCS_KEY);
+  localStorage.removeItem(CROPS_KEY);
   localStorage.removeItem(FACE_TOKEN_KEY);
   localStorage.removeItem("rg_crop_settings");
   localStorage.removeItem("rg_needs_processing");
-  if (doc) {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(`rg_images_${doc.id}_`)) localStorage.removeItem(key);
-    }
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key && [...ids].some((id) => key.startsWith(`rg_images_${id}_`))) localStorage.removeItem(key);
   }
 }
 

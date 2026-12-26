@@ -11,3 +11,4 @@
 - [ ] Dono: gerar o APK no Android Studio (comandos entregues) e testar.
 - [ ] Destino externo das cópias (aguarda máquina/serviço do dono).
 - [x] Versão Lovable fechada ao público em 26/12 com autorização do dono (endereço first-sprout-owner.lovable.app só para a conta dele; nada apagado, prévia continua para edição).
+- [x] Uma senha por CPF: RG e CHA Náutica do mesmo CPF compartilham a senha do documento criado por último; a Carteira mostra os dois.

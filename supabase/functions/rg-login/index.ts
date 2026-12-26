@@ -2,7 +2,9 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { signFaceToken } from "../_shared/face-token.ts";
-import { CROP_COLUMNS, fullDocument, pendingDocument } from "../_shared/document-payload.ts";
+import {
+  CROP_COLUMNS_NAMED, chooseLoginDocument, cropsByType, fullDocument, pendingDocument, releasedDocuments, type DocType,
+} from "../_shared/document-payload.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -48,18 +50,18 @@ serve(async (req) => {
       );
     }
 
-    // RG has priority; the password is what differentiates the two when the
-    // same CPF exists in both tables. Both lookups run at the same time.
+    // One login (CPF + password) can open an RG and a CNH Náutica: the password is the same for both,
+    // and the one generated last is opened. Both lookups run at the same time.
     const [rgResult, cnhResult] = await Promise.all([
       supabase.from("rg_documents").select("*").eq("cpf", cpf).eq("password", password).maybeSingle(),
       supabase.from("cnh_documents").select("*").eq("cpf", cpf).eq("password", password).maybeSingle(),
     ]);
-    const docType: "rg" | "cnh" = rgResult.data ? "rg" : "cnh";
-    const doc = rgResult.data ?? cnhResult.data;
-    const error = doc ? null : (rgResult.error ?? cnhResult.error);
+    const candidates = [
+      ...(rgResult.data ? [{ docType: "rg" as DocType, row: rgResult.data }] : []),
+      ...(cnhResult.data ? [{ docType: "cnh" as DocType, row: cnhResult.data }] : []),
+    ];
 
-    if (!doc || error) {
-      // Check if CPF exists in either table to give a more accurate message? No — for security, keep generic.
+    if (candidates.length === 0) {
       await supabase.rpc("record_login_attempt", {
         p_identifier: cpf, p_type: "user", p_ip: clientIp, p_success: false,
       });
@@ -69,25 +71,23 @@ serve(async (req) => {
       );
     }
 
-    if (new Date(doc.expires_at) <= new Date()) {
+    const choice = chooseLoginDocument(candidates);
+    if (!choice.opened) {
       return new Response(
         JSON.stringify({ success: false, message: "Seu documento expirou. Entre em contato para renovação." }),
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    const docType = choice.opened.docType;
+    const doc = choice.opened.row;
 
     await supabase.rpc("record_login_attempt", {
       p_identifier: cpf, p_type: "user", p_ip: clientIp, p_success: true,
     });
 
-    // Crop settings and the latest face recognition of this generated login, read at the same time.
-    const cropName = docType === "cnh" ? "cnh" : "default";
+    // Crop settings of both document types and the latest face recognition of this generated login, read at the same time.
     const [cropRes, faceRes] = await Promise.all([
-      supabase
-        .from("crop_settings")
-        .select(CROP_COLUMNS)
-        .eq("name", cropName)
-        .maybeSingle(),
+      supabase.from("crop_settings").select(CROP_COLUMNS_NAMED).in("name", ["default", "cnh"]),
       supabase
         .from("face_verifications")
         .select("status")
@@ -98,7 +98,7 @@ serve(async (req) => {
         .limit(1)
         .maybeSingle(),
     ]);
-    const cropSettings = cropRes.data;
+    const crops = cropsByType(cropRes.data);
 
     if (faceRes.data?.status === "rejected") {
       return new Response(
@@ -118,7 +118,9 @@ serve(async (req) => {
         success: true,
         // Until the face is confirmed only the basics leave the server; face-verify releases the rest.
         document: faceRequired ? pendingDocument(doc, docType) : fullDocument(doc, docType),
-        crop_settings: faceRequired ? null : (cropSettings || null),
+        crop_settings: faceRequired ? null : (crops[docType] ?? null),
+        documents: faceRequired ? null : releasedDocuments(choice.valid),
+        crops: faceRequired ? null : crops,
         face_required: faceRequired,
         face_token: faceToken,
       }),

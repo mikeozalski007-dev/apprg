@@ -559,7 +559,7 @@ const AdminDashboard = () => {
                     </button>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
-                    Também continua aceitando <strong>document_type=cnh</strong> no endpoint principal. O mesmo CPF pode existir nos dois; a senha diferencia o login (se as duas forem iguais, abre o RG).
+                    Também continua aceitando <strong>document_type=cnh</strong> no endpoint principal. O mesmo CPF pode ter RG e CHA Náutica: a senha é uma só por CPF, e a do documento criado por último vale para os dois. O login abre o documento mais recente e a Carteira de documentos mostra os dois.
                   </p>
                 </div>
 
@@ -643,7 +643,7 @@ const AdminDashboard = () => {
                   <p>A chave e a criação/atualização do login são verificadas em uma única operação. Os arquivos são salvos em paralelo depois da resposta. O HTTP 200 confirma as credenciais, não a conclusão do envio dos arquivos.</p>
                   <p>Envie full_name, birth_date, mother_name e birthplace. Na VPS não há leitura automática por IA: os dados pessoais devem ser enviados pelo seu sistema ou preenchidos no painel. Nome é salvo junto com o login; os demais dados são salvos em segundo plano com os arquivos e podem aparecer somente no próximo acesso.</p>
                   <p>Pedidos de CPFs diferentes podem ser enviados em paralelo. Para o mesmo CPF e tipo, o registro é atualizado, não duplicado; pedidos próximos preservam a senha pela janela de 5 segundos baseada na última atualização. Isso não garante a ordem dos arquivos de pedidos concorrentes: evite enviar versões diferentes do mesmo documento ao mesmo tempo.</p>
-                  <p>A resposta sempre traz a senha que vale para o login. Se você enviar password (ou senha), ela é usada exatamente como veio (espaços nas pontas são removidos), mesmo que o CPF já exista; se não enviar, é gerada uma senha aleatória de seis dígitos. Senhas com mais de 64 caracteres ou com quebra de linha são recusadas com 400. Se o mesmo CPF existir como RG e como CNH Náutica com a mesma senha, o login abre o RG. expires_at usa 60 dias quando omitido.</p>
+                  <p>A resposta sempre traz a senha que vale para o login. Se você enviar password (ou senha), ela é usada exatamente como veio (espaços nas pontas são removidos), mesmo que o CPF já exista; se não enviar, é gerada uma senha aleatória de seis dígitos. Senhas com mais de 64 caracteres ou com quebra de linha são recusadas com 400. A senha vale por CPF: se o CPF já tiver o outro tipo de documento (por exemplo, um RG criado antes da CHA Náutica), a senha do documento criado por último passa a valer para os dois, e o login abre o mais recente, enquanto a Carteira mostra os dois. expires_at usa 60 dias quando omitido.</p>
                 </div>
 
                 <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">

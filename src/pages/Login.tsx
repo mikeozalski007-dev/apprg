@@ -61,7 +61,7 @@ const Login = () => {
         setLoading(false); return;
       }
       
-      saveLogin(data.document, data.crop_settings);
+      saveLogin(data.document, data.crop_settings, { documents: data.documents, crops: data.crops });
 
       // First access after the login was generated: confirm the face before opening the app.
       if (data.face_required && data.face_token) {

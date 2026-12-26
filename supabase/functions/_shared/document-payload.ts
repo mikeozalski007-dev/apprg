@@ -37,3 +37,51 @@ export function pendingDocument(doc: Row, docType: DocType) {
 
 export const CROP_COLUMNS =
   "front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height, extra_x, extra_y, extra_width, extra_height";
+
+// ---- One login (CPF + password) can open an RG and a CNH Náutica at the same time ----
+
+export interface LoginCandidate {
+  docType: DocType;
+  row: Row;
+}
+
+const time = (value: unknown) => {
+  const t = new Date(String(value ?? "")).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
+
+/**
+ * Among the documents the CPF + password opens, the one whose login was generated last is the one
+ * the app opens (the RG wins a tie). Expired documents never open; `expired` tells that the login
+ * was right but every document it opens has expired.
+ */
+export function chooseLoginDocument(candidates: LoginCandidate[], now = new Date()) {
+  const valid = candidates
+    .filter((c) => time(c.row.expires_at) > now.getTime())
+    .sort((a, b) => {
+      const diff = time(b.row.login_generated_at) - time(a.row.login_generated_at);
+      if (diff !== 0) return diff;
+      return a.docType === b.docType ? 0 : a.docType === "rg" ? -1 : 1;
+    });
+  return { opened: valid[0] ?? null, valid, expired: candidates.length > 0 && valid.length === 0 };
+}
+
+/** Every valid document of the login for the wallet: RG first, then CNH Náutica. */
+export function releasedDocuments(valid: LoginCandidate[]) {
+  return [...valid]
+    .sort((a, b) => (a.docType === b.docType ? 0 : a.docType === "rg" ? -1 : 1))
+    .map((c) => fullDocument(c.row, c.docType));
+}
+
+/** Crop settings per document type, from the rows named "default" (RG) and "cnh". */
+export function cropsByType(rows: Array<Row & { name?: unknown }> | null | undefined) {
+  const find = (name: string) => {
+    const hit = (rows ?? []).find((r) => r.name === name);
+    if (!hit) return null;
+    const { name: _name, ...crop } = hit;
+    return crop;
+  };
+  return { rg: find("default"), cnh: find("cnh") };
+}
+
+export const CROP_COLUMNS_NAMED = `name, ${CROP_COLUMNS}`;

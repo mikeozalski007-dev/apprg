@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, MoreVertical, Share2
 import { downloadBlob } from "@/lib/download";
 import govbrLogo from "@/assets/govbr-logo.png";
 import BottomNav from "@/components/BottomNav";
+import { logout } from "@/lib/session";
 
 interface DocData {
   id: string;
@@ -252,9 +253,7 @@ const DocumentViewer = () => {
 
   const handleLogout = () => {
     const docId = doc?.id;
-    localStorage.removeItem("rg_session");
-    localStorage.removeItem("rg_crop_settings");
-    localStorage.removeItem("rg_needs_processing");
+    logout();
     if (docId) clearDocumentImageCaches(docId);
     navigate("/");
   };

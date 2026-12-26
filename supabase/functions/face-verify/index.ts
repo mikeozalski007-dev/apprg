@@ -1,7 +1,9 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { serviceClient } from "../_shared/admin-auth.ts";
-import { CROP_COLUMNS, fullDocument } from "../_shared/document-payload.ts";
+import {
+  CROP_COLUMNS_NAMED, cropsByType, fullDocument, releasedDocuments, type LoginCandidate,
+} from "../_shared/document-payload.ts";
 import { decodePhoto, isJpeg, MAX_FACE_PHOTO_BYTES, verifyFaceToken } from "../_shared/face-token.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -34,10 +36,25 @@ Deno.serve(async (req) => {
     }
 
     // The document is released to the app only from here, once the face is on record.
+    // The login opens every valid document of this CPF that shares the password (RG and CNH Náutica).
     const released = async () => {
-      const { data: crop } = await serviceClient
-        .from("crop_settings").select(CROP_COLUMNS).eq("name", data.docType === "cnh" ? "cnh" : "default").maybeSingle();
-      return json({ success: true, document: fullDocument(doc, data.docType), crop_settings: crop ?? null });
+      const otherTable = data.docType === "cnh" ? "rg_documents" : "cnh_documents";
+      const [{ data: crop }, { data: other }] = await Promise.all([
+        serviceClient.from("crop_settings").select(CROP_COLUMNS_NAMED).in("name", ["default", "cnh"]),
+        serviceClient.from(otherTable).select("*").eq("cpf", doc.cpf).eq("password", doc.password).maybeSingle(),
+      ]);
+      const crops = cropsByType(crop);
+      const valid: LoginCandidate[] = [{ docType: data.docType, row: doc }];
+      if (other && new Date(other.expires_at) > new Date()) {
+        valid.push({ docType: data.docType === "cnh" ? "rg" : "cnh", row: other });
+      }
+      return json({
+        success: true,
+        document: fullDocument(doc, data.docType),
+        crop_settings: crops[data.docType] ?? null,
+        documents: releasedDocuments(valid),
+        crops,
+      });
     };
 
     // Already confirmed for this generated login: answer ok without saving a second photo.

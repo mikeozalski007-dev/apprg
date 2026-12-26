@@ -164,14 +164,14 @@ const FaceRecognition = () => {
     setError("");
     try {
       const { data, error: fnError } = await supabase.functions.invoke("face-verify", { body: { token, photo } });
-      let payload = data as { success?: boolean; expired?: boolean; message?: string; document?: UserDoc; crop_settings?: unknown } | null;
+      let payload = data as { success?: boolean; expired?: boolean; message?: string; document?: UserDoc; crop_settings?: unknown; documents?: UserDoc[]; crops?: Record<string, unknown> } | null;
       if (fnError) {
         const ctx = (fnError as { context?: Response }).context;
         payload = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
       }
       if (payload?.success && payload.document) {
         // The document arrives only now; the pending mark is cleared together with it.
-        saveLogin(payload.document, payload.crop_settings);
+        saveLogin(payload.document, payload.crop_settings, { documents: payload.documents, crops: payload.crops });
         clearFaceToken();
         setStage("done");
         return;

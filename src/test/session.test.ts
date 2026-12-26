@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { firstName, initials } from "@/lib/session";
+import { firstName, getDocuments, getSession, initials, logout, saveLogin, selectDocument, type UserDoc } from "@/lib/session";
 
 describe("saudação do usuário", () => {
   it("mostra só o primeiro nome, com a primeira letra maiúscula", () => {
@@ -36,5 +36,30 @@ describe("dados pessoais na tela", () => {
     saveContact({ cpf: "111" }, { phone: "(17) 98222-8492", email: "a@b.com", address: "Rua A" });
     expect(getContact({ cpf: "111" }).email).toBe("a@b.com");
     expect(getContact({ cpf: "222" }).email).toBe("");
+  });
+});
+
+describe("carteira com RG e CNH Náutica", () => {
+  const base = { cpf: "47858072889", full_name: "PEDRO", expires_at: "2030-01-01", updated_at: "2026-01-01" };
+  const rg: UserDoc = { ...base, id: "rg1", document_type: "rg" };
+  const cnh: UserDoc = { ...base, id: "cnh1", document_type: "cnh" };
+
+  it("guarda os dois documentos e abre o escolhido com o recorte do seu tipo", () => {
+    saveLogin(cnh, { front_x: 1 }, { documents: [rg, cnh], crops: { rg: { front_x: 2 }, cnh: { front_x: 1 } } });
+    expect(getDocuments().map((d) => d.id)).toEqual(["rg1", "cnh1"]);
+    expect(getSession()?.id).toBe("cnh1");
+
+    expect(selectDocument("rg1")).toBe(true);
+    expect(getSession()?.id).toBe("rg1");
+    expect(JSON.parse(localStorage.getItem("rg_crop_settings") ?? "null")).toEqual({ front_x: 2 });
+    expect(selectDocument("outro")).toBe(false);
+  });
+
+  it("sem lista, a carteira mostra só o documento da sessão; sair limpa tudo", () => {
+    saveLogin(rg, null);
+    expect(getDocuments().map((d) => d.id)).toEqual(["rg1"]);
+    logout();
+    expect(getDocuments()).toEqual([]);
+    expect(getSession()).toBeNull();
   });
 });
