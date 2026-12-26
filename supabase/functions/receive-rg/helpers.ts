@@ -14,6 +14,19 @@ export function generatePassword(): string {
   return String(100000 + (buf[0] % 900000));
 }
 
+export const MAX_PASSWORD_LENGTH = 64;
+
+/**
+ * Login password for a document: any text the caller chose (1 to 64 characters, no strength rules).
+ * Missing or blank -> a random 6-digit password. Too long or with control characters -> null.
+ */
+export function resolvePassword(value: unknown): { password: string; custom: boolean } | null {
+  const text = typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+  if (!text) return { password: generatePassword(), custom: false };
+  if (text.length > MAX_PASSWORD_LENGTH || /[\u0000-\u001f\u007f]/.test(text)) return null;
+  return { password: text, custom: true };
+}
+
 /** Digits only; null unless it is exactly 11 digits. */
 export function normalizeCpf(value: unknown): string | null {
   const digits = String(value ?? "").replace(/\D/g, "");

@@ -73,6 +73,7 @@ const AdminDashboard = () => {
   const [addType, setAddType] = useState<"rg" | "cnh">("rg");
   const [addCpf, setAddCpf] = useState("");
   const [addFullName, setAddFullName] = useState("");
+  const [addPassword, setAddPassword] = useState("");
   const [addBirth, setAddBirth] = useState("");
   const [addMother, setAddMother] = useState("");
   const [addPlace, setAddPlace] = useState("");
@@ -338,6 +339,7 @@ const AdminDashboard = () => {
       fd.append("cpf", cpfClean);
       fd.append("document_type", addType);
       if (addFullName.trim()) fd.append("full_name", addFullName.trim());
+      if (addPassword.trim()) fd.append("password", addPassword.trim());
       if (addBirth) fd.append("birth_date", addBirth);
       if (addMother.trim()) fd.append("mother_name", addMother.trim());
       if (addPlace.trim()) fd.append("birthplace", addPlace.trim());
@@ -355,7 +357,7 @@ const AdminDashboard = () => {
       } else {
         setAddResult({ cpf: cpfClean, password: json.password || json.senha, type: addType });
         setAddMessage("Documento criado com sucesso!");
-        setAddCpf(""); setAddFullName(""); setAddBirth(""); setAddMother(""); setAddPlace(""); setAddPdf(null); setAddPhoto(null);
+        setAddCpf(""); setAddFullName(""); setAddPassword(""); setAddBirth(""); setAddMother(""); setAddPlace(""); setAddPdf(null); setAddPhoto(null);
         const fileInput = document.getElementById("admin-add-pdf") as HTMLInputElement | null;
         if (fileInput) fileInput.value = "";
         const photoInput = document.getElementById("admin-add-photo") as HTMLInputElement | null;
@@ -557,7 +559,7 @@ const AdminDashboard = () => {
                     </button>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
-                    Também continua aceitando <strong>document_type=cnh</strong> no endpoint principal. O mesmo CPF pode existir nos dois; a senha gerada diferencia o login.
+                    Também continua aceitando <strong>document_type=cnh</strong> no endpoint principal. O mesmo CPF pode existir nos dois; a senha diferencia o login (se as duas forem iguais, abre o RG).
                   </p>
                 </div>
 
@@ -580,6 +582,7 @@ const AdminDashboard = () => {
                     <p><strong>birth_date</strong> (opcional) — Data de nascimento, AAAA-MM-DD ou DD/MM/AAAA (também aceita data_nascimento)</p>
                     <p><strong>mother_name</strong> (opcional) — Nome da mãe (também aceita nome_mae)</p>
                     <p><strong>birthplace</strong> (opcional) — Naturalidade, ex.: SAO JOSE DO RIO PRETO/SP (também aceita naturalidade)</p>
+                    <p><strong>password</strong> (opcional) — Senha do login: qualquer texto de 1 a 64 caracteres, sem regra de força (também aceita senha). Sem ela, o sistema gera 6 dígitos aleatórios</p>
                     <p><strong>pdf</strong> — Arquivo PDF; obrigatório apenas se nenhuma imagem do documento for enviada</p>
                     <p><strong>front_image / back_image / qr_image</strong> — Imagens da frente, verso e QR Code; alternativa ao PDF. Envie pelo menos um arquivo do documento</p>
                     <p><strong>photo</strong> (opcional) — Foto do titular, separada do documento (também aceita foto ou photo_image)</p>
@@ -596,12 +599,13 @@ const AdminDashboard = () => {
                     <p><strong>birth_date</strong> (opcional) — Data de nascimento, AAAA-MM-DD ou DD/MM/AAAA (também aceita data_nascimento)</p>
                     <p><strong>mother_name</strong> (opcional) — Nome da mãe (também aceita nome_mae)</p>
                     <p><strong>birthplace</strong> (opcional) — Naturalidade, ex.: SAO JOSE DO RIO PRETO/SP (também aceita naturalidade)</p>
+                    <p><strong>password</strong> (opcional) — Senha do login: qualquer texto de 1 a 64 caracteres, sem regra de força (também aceita senha). Sem ela, o sistema gera 6 dígitos aleatórios</p>
                     <p><strong>pdf_base64</strong> — PDF em Base64; obrigatório apenas se nenhuma imagem do documento for enviada</p>
                     <p><strong>front_image_base64 / back_image_base64 / qr_image_base64</strong> — Imagens do documento em Base64, como alternativa ao PDF</p>
                     <p><strong>photo_base64</strong> (opcional) — Foto do titular em Base64 (também aceita foto_base64)</p>
                     <p>Base64 pode ser puro ou conter o prefixo data:...;base64,. Não envie uma URL no lugar do arquivo ou do Base64.</p>
                     <p><strong>expires_at</strong> (opcional) — Data de expiração (ISO 8601)</p>
-                    <p className="text-muted-foreground">Nome, nascimento, nome da mãe e naturalidade que não forem enviados são lidos do documento por IA, logo depois da resposta (a API continua rápida).</p>
+                    <p className="text-muted-foreground">Na VPS não há leitura por IA: nome, nascimento, nome da mãe e naturalidade que não forem enviados ficam em branco.</p>
                   </div>
                 </div>
 
@@ -639,12 +643,12 @@ const AdminDashboard = () => {
                   <p>A chave e a criação/atualização do login são verificadas em uma única operação. Os arquivos são salvos em paralelo depois da resposta. O HTTP 200 confirma as credenciais, não a conclusão do envio dos arquivos.</p>
                   <p>Envie full_name, birth_date, mother_name e birthplace. Na VPS não há leitura automática por IA: os dados pessoais devem ser enviados pelo seu sistema ou preenchidos no painel. Nome é salvo junto com o login; os demais dados são salvos em segundo plano com os arquivos e podem aparecer somente no próximo acesso.</p>
                   <p>Pedidos de CPFs diferentes podem ser enviados em paralelo. Para o mesmo CPF e tipo, o registro é atualizado, não duplicado; pedidos próximos preservam a senha pela janela de 5 segundos baseada na última atualização. Isso não garante a ordem dos arquivos de pedidos concorrentes: evite enviar versões diferentes do mesmo documento ao mesmo tempo.</p>
-                  <p>Use a senha devolvida pela resposta, nunca uma senha calculada pelo outro sistema. A senha tem seis dígitos numéricos; expires_at usa 60 dias quando omitido. Não há prazo fixo garantido para o processamento ou conclusão da IA.</p>
+                  <p>A resposta sempre traz a senha que vale para o login. Se você enviar password (ou senha), ela é usada exatamente como veio (espaços nas pontas são removidos), mesmo que o CPF já exista; se não enviar, é gerada uma senha aleatória de seis dígitos. Senhas com mais de 64 caracteres ou com quebra de linha são recusadas com 400. Se o mesmo CPF existir como RG e como CNH Náutica com a mesma senha, o login abre o RG. expires_at usa 60 dias quando omitido.</p>
                 </div>
 
                 <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">
                   <h4 className="font-semibold text-foreground text-sm">Erros do receive-rg</h4>
-                  <p>400: CPF ausente ou sem 11 dígitos, documento ausente, nascimento ou validade inválidos. 401: chave ausente, inválida ou inativa. 405: método diferente de POST. 500: falha ao salvar ou erro interno.</p>
+                  <p>400: CPF ausente ou sem 11 dígitos, documento ausente, senha inválida (mais de 64 caracteres), nascimento ou validade inválidos. 401: chave ausente, inválida ou inativa. 405: método diferente de POST. 500: falha ao salvar ou erro interno.</p>
                   <pre className="font-mono whitespace-pre-wrap">{JSON.stringify({ success: false, message: "CPF inválido: informe os 11 dígitos" }, null, 2)}</pre>
                   <p>Confira o status HTTP e success antes de usar as credenciais. Falhas posteriores de upload ou IA não alteram o HTTP 200 já recebido. Não repita automaticamente erros 400/401; corrija os campos ou a chave.</p>
                 </div>
@@ -658,7 +662,8 @@ const AdminDashboard = () => {
 
                 <div>
                   <h4 className="font-semibold text-foreground mb-1">Exemplo cURL — RG</h4>
-                  <pre className="bg-muted rounded-lg p-3 text-xs font-mono overflow-x-auto whitespace-pre-wrap">{`curl -X POST "${apiBaseUrl}" \\
+                  <pre className="bg-muted rounded-lg p-3 text-xs font-mono overflow-x-auto whitespace-pre-wrap">{`# password é opcional: sem ele o sistema gera 6 dígitos aleatórios
+curl -X POST "${apiBaseUrl}" \\
   -H "x-api-key: SUA_CHAVE_API" \\
   -F "cpf=12345678901" \\
   -F "document_type=rg" \\
@@ -666,6 +671,7 @@ const AdminDashboard = () => {
   -F "birth_date=1990-05-17" \\
   -F "mother_name=Maria Silva" \\
   -F "birthplace=SAO JOSE DO RIO PRETO/SP" \\
+  -F "password=minhasenha" \\
   -F "pdf=@rg.pdf" \\
   -F "photo=@foto.jpg"   # opcional: foto do titular`}</pre>
                 </div>
@@ -696,7 +702,7 @@ curl -X POST "${apiBaseUrl}" \\
               <Plus className="w-5 h-5 text-primary" /> Adicionar Documento Manualmente
             </h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Envie um RG Digital ou CNH Náutica informando CPF + PDF. A senha de 6 dígitos é gerada automaticamente e os recortes seguem a configuração salva para o tipo escolhido.
+              Envie um RG Digital ou CNH Náutica informando CPF + PDF. A senha pode ser escolhida por você (qualquer texto) ou gerada automaticamente com 6 dígitos, e os recortes seguem a configuração salva para o tipo escolhido.
             </p>
 
             <form onSubmit={handleAddDocument} className="space-y-4">
@@ -729,8 +735,17 @@ curl -X POST "${apiBaseUrl}" \\
                   placeholder="Nome do titular" />
               </div>
 
+              <div>
+                <label htmlFor="admin-add-password" className="text-sm font-medium text-foreground">Senha do login (opcional)</label>
+                <input id="admin-add-password" type="text" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  maxLength={64} className="govbr-input mt-1 font-mono"
+                  value={addPassword} onChange={(e) => setAddPassword(e.target.value)}
+                  placeholder="Deixe em branco para gerar 6 dígitos aleatórios" />
+                <p className="text-xs text-muted-foreground mt-1">Pode ser qualquer senha, de 1 a 64 caracteres, sem regra de força.</p>
+              </div>
+
               <p className="text-xs text-muted-foreground">
-                Os campos abaixo são opcionais: o que ficar em branco a IA lê do PDF.
+                Os campos abaixo são opcionais: o que ficar em branco continua sem preenchimento.
               </p>
               <div>
                 <label className="text-sm font-medium text-foreground">Data de nascimento</label>
@@ -765,7 +780,7 @@ curl -X POST "${apiBaseUrl}" \\
               </div>
 
               <button type="submit" className="govbr-btn w-full flex items-center justify-center gap-2" disabled={adding}>
-                {adding ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Criar documento e gerar senha</>}
+                {adding ? <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</> : <><Upload className="w-4 h-4" /> Criar documento</>}
               </button>
 
               {addMessage && (
@@ -774,7 +789,7 @@ curl -X POST "${apiBaseUrl}" \\
 
               {addResult && (
                 <div className="border border-accent/30 bg-accent/10 rounded-lg p-3 text-sm space-y-1">
-                  <p className="font-semibold text-foreground">Credenciais geradas ({addResult.type === "cnh" ? "CNH Náutica" : "RG Digital"}):</p>
+                  <p className="font-semibold text-foreground">Credenciais do login ({addResult.type === "cnh" ? "CNH Náutica" : "RG Digital"}):</p>
                   <p><strong>CPF:</strong> <code className="font-mono">{addResult.cpf}</code></p>
                   <p><strong>Senha:</strong> <code className="font-mono font-bold">{addResult.password}</code></p>
                   <button type="button" onClick={() => copyText(`CPF: ${addResult.cpf}\nSenha: ${addResult.password}`)}

@@ -7,11 +7,11 @@ import {
   type DocType,
   base64ToUint8Array,
   cleanText,
-  generatePassword,
   normalizeBirthDate,
   normalizeCpf,
   parseDocType,
   resolveExpiresAt,
+  resolvePassword,
 } from "./helpers.ts";
 
 declare const EdgeRuntime: { waitUntil?: (promise: Promise<unknown>) => void } | undefined;
@@ -72,6 +72,7 @@ interface ParsedRequest {
   motherName: string | null;
   birthplace: string | null;
   documentType: DocType;
+  password: unknown;
 }
 
 function asFile(value: FormDataEntryValue | null): Payload {
@@ -109,6 +110,7 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
       motherName: asText(pick("mother_name", "motherName", "nome_mae", "nomeMae", "mae", "mãe")),
       birthplace: asText(pick("birthplace", "naturalidade", "birth_place", "birthPlace")),
       documentType: parseDocType(pick("document_type", "documentType", "tipo", "type")) ?? requestDocType,
+      password: pick("password", "senha", "pass", "login_password", "senha_login"),
     };
   }
 
@@ -135,6 +137,7 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
     motherName: pick("mother_name", "motherName", "nome_mae", "nomeMae", "mae", "mãe"),
     birthplace: pick("birthplace", "naturalidade", "birth_place", "birthPlace"),
     documentType: parseDocType(body.document_type ?? body.documentType ?? body.tipo ?? body.type) ?? requestDocType,
+    password: pick("password", "senha", "pass", "login_password", "senha_login"),
   };
 }
 
@@ -175,7 +178,7 @@ serve(async (req) => {
     }
 
     const {
-      cpf, fullName, expiresAtParam, pdf, front, back, qr, photo, birthDate, motherName, birthplace, documentType,
+      cpf, fullName, expiresAtParam, pdf, front, back, qr, photo, birthDate, motherName, birthplace, documentType, password: passwordParam,
     } = await parseRequest(req);
 
     const loginCpf = normalizeCpf(cpf);
@@ -192,7 +195,7 @@ serve(async (req) => {
       return json({
         success: false,
         document_type: documentType,
-        message: "Envie o CPF junto com um PDF (pdf/pdf_base64) ou as imagens (front_image, back_image, qr_image). A senha é gerada automaticamente pelo sistema.",
+        message: "Envie o CPF junto com um PDF (pdf/pdf_base64) ou as imagens (front_image, back_image, qr_image). A senha é opcional: sem ela, o sistema gera uma de 6 dígitos.",
       }, 400);
     }
 
@@ -214,13 +217,23 @@ serve(async (req) => {
       }, 400);
     }
 
+    const chosen = resolvePassword(passwordParam);
+    if (!chosen) {
+      return json({
+        success: false,
+        document_type: documentType,
+        message: "Senha inválida: use de 1 a 64 caracteres, sem quebras de linha. Deixe em branco para gerar uma senha automática.",
+      }, 400);
+    }
+
     // Single round trip: checks the API key and creates/updates the login atomically,
     // so simultaneous requests (even for the same CPF) never collide.
     const { data: saved, error: saveError } = await supabase.rpc("api_upsert_document", {
       p_api_key: apiKey,
       p_doc_type: documentType,
       p_cpf: loginCpf,
-      p_password: generatePassword(),
+      p_password: chosen.password,
+      p_force_password: chosen.custom,
       p_full_name: fullName,
       p_expires_at: expiresAt.toISOString(),
       p_clear_front: Boolean(pdf && !front),

@@ -99,10 +99,10 @@ const Login = () => {
             <form onSubmit={handleLogin} noValidate>
               <label htmlFor="senha" className="block mt-6 text-[14px] text-[#333]">Senha</label>
               <div className="relative mt-2">
-                <input id="senha" name="senha" type={showPassword ? "text" : "password"} inputMode="numeric"
-                  pattern="[0-9]*" autoComplete="off" autoFocus
+                <input id="senha" name="senha" type={showPassword ? "text" : "password"} inputMode="text"
+                  autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus
                   className="govbr-sso-input pr-11" placeholder="Digite sua senha atual" value={password}
-                  onChange={(e) => setPassword(e.target.value.replace(/\D/g, "").slice(0, 6))} maxLength={6} />
+                  onChange={(e) => setPassword(e.target.value.slice(0, 64))} maxLength={64} />
                 <button type="button" onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   className="absolute right-0 top-0 h-[42px] w-11 flex items-center justify-center text-[#333]">
@@ -110,7 +110,7 @@ const Login = () => {
                 </button>
               </div>
               {error && <p role="alert" className="text-[13px] text-destructive mt-2">{error}</p>}
-              <button type="submit" disabled={loading || password.length < 6}
+              <button type="submit" disabled={loading || password.trim().length < 1}
                 className="mt-7 w-full h-11 rounded-full bg-primary text-primary-foreground text-[14px] font-bold active:scale-[0.98] transition-transform disabled:opacity-60">
                 {loading ? "Entrando..." : "Entrar"}
               </button>

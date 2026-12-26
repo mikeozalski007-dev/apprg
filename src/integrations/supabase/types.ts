@@ -329,6 +329,7 @@ export type Database = {
           p_cpf: string
           p_doc_type: string
           p_expires_at: string
+          p_force_password?: boolean
           p_full_name: string
           p_password: string
         }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generatePassword, normalizeCpf, resolveExpiresAt } from "../../supabase/functions/receive-rg/helpers";
+import { generatePassword, normalizeCpf, resolveExpiresAt, resolvePassword } from "../../supabase/functions/receive-rg/helpers";
 
 describe("API de documentos", () => {
   it("gera senha de 6 dígitos", () => {
@@ -40,5 +40,26 @@ describe("dados pessoais enviados pela API", () => {
     expect(cleanText("  Maria   Silva ")).toBe("Maria Silva");
     expect(cleanText("   ")).toBeNull();
     expect(cleanText(null)).toBeNull();
+  });
+});
+
+describe("senha escolhida pela API", () => {
+  it("usa exatamente a senha enviada, sem regra de força", () => {
+    expect(resolvePassword("1")).toEqual({ password: "1", custom: true });
+    expect(resolvePassword("abc")).toEqual({ password: "abc", custom: true });
+    expect(resolvePassword("  Minha Senha!  ")).toEqual({ password: "Minha Senha!", custom: true });
+    expect(resolvePassword(123456)).toEqual({ password: "123456", custom: true });
+  });
+  it("sem senha ou em branco gera 6 dígitos aleatórios", () => {
+    for (const v of [undefined, null, "", "   "]) {
+      const r = resolvePassword(v);
+      expect(r?.custom).toBe(false);
+      expect(r?.password).toMatch(/^[1-9]\d{5}$/);
+    }
+  });
+  it("recusa senha com mais de 64 caracteres ou quebra de linha", () => {
+    expect(resolvePassword("a".repeat(64))?.custom).toBe(true);
+    expect(resolvePassword("a".repeat(65))).toBeNull();
+    expect(resolvePassword("ab\ncd")).toBeNull();
   });
 });
