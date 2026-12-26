@@ -1,0 +1,1 @@
+DELETE FROM public.rg_documents WHERE cpf = '00000000191';
