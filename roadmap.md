@@ -13,3 +13,4 @@
 - [x] Versão Lovable fechada ao público em 26/12 com autorização do dono (endereço first-sprout-owner.lovable.app só para a conta dele; nada apagado, prévia continua para edição).
 - [x] Uma senha por CPF: RG e CHA Náutica do mesmo CPF compartilham a senha do documento criado por último; a Carteira mostra os dois.
 - [x] Facial: a câmera é gravada da abertura até a foto e a gravação vai ao painel do dono (função face-video, coluna video_path); login e facial do CPF 05286477844 excluídos na VPS a pedido do dono.
+- [x] Painel do dono: botão "Excluir facial" (apaga registro, foto e gravação; o rosto é pedido de novo no próximo login).
