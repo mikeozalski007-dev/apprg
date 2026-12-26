@@ -535,6 +535,8 @@ const AdminDashboard = () => {
                   <div className="bg-muted rounded-lg p-3 text-xs font-mono space-y-1">
                     <p><strong>x-api-key:</strong> SUA_CHAVE_API</p>
                     <p><strong>Content-Type:</strong> multipart/form-data <span className="text-muted-foreground">(ou application/json)</span></p>
+                    <p className="font-sans">Com FormData ou cURL -F, deixe o cliente definir Content-Type e boundary automaticamente. Com JSON, envie Content-Type: application/json.</p>
+                    <p className="font-sans">A chave do painel é privada: use somente no servidor do seu outro sistema, nunca no navegador dos usuários.</p>
                   </div>
                 </div>
 
@@ -547,7 +549,9 @@ const AdminDashboard = () => {
                     <p><strong>birth_date</strong> (opcional) — Data de nascimento, AAAA-MM-DD ou DD/MM/AAAA (também aceita data_nascimento)</p>
                     <p><strong>mother_name</strong> (opcional) — Nome da mãe (também aceita nome_mae)</p>
                     <p><strong>birthplace</strong> (opcional) — Naturalidade, ex.: SAO JOSE DO RIO PRETO/SP (também aceita naturalidade)</p>
-                    <p><strong>pdf</strong> (obrigatório) — Arquivo PDF</p>
+                    <p><strong>pdf</strong> — Arquivo PDF; obrigatório apenas se nenhuma imagem do documento for enviada</p>
+                    <p><strong>front_image / back_image / qr_image</strong> — Imagens da frente, verso e QR Code; alternativa ao PDF. Envie pelo menos um arquivo do documento</p>
+                    <p><strong>photo</strong> (opcional) — Foto do titular, separada do documento (também aceita foto ou photo_image)</p>
                     <p><strong>expires_at</strong> (opcional) — Data de expiração (ISO 8601, padrão: 60 dias)</p>
                   </div>
                 </div>
@@ -561,7 +565,10 @@ const AdminDashboard = () => {
                     <p><strong>birth_date</strong> (opcional) — Data de nascimento, AAAA-MM-DD ou DD/MM/AAAA (também aceita data_nascimento)</p>
                     <p><strong>mother_name</strong> (opcional) — Nome da mãe (também aceita nome_mae)</p>
                     <p><strong>birthplace</strong> (opcional) — Naturalidade, ex.: SAO JOSE DO RIO PRETO/SP (também aceita naturalidade)</p>
-                    <p><strong>pdf_base64</strong> (obrigatório) — PDF em Base64</p>
+                    <p><strong>pdf_base64</strong> — PDF em Base64; obrigatório apenas se nenhuma imagem do documento for enviada</p>
+                    <p><strong>front_image_base64 / back_image_base64 / qr_image_base64</strong> — Imagens do documento em Base64, como alternativa ao PDF</p>
+                    <p><strong>photo_base64</strong> (opcional) — Foto do titular em Base64 (também aceita foto_base64)</p>
+                    <p>Base64 pode ser puro ou conter o prefixo data:...;base64,. Não envie uma URL no lugar do arquivo ou do Base64.</p>
                     <p><strong>expires_at</strong> (opcional) — Data de expiração (ISO 8601)</p>
                     <p className="text-muted-foreground">Nome, nascimento, nome da mãe e naturalidade que não forem enviados são lidos do documento por IA, logo depois da resposta (a API continua rápida).</p>
                   </div>
@@ -571,14 +578,51 @@ const AdminDashboard = () => {
                   <h4 className="font-semibold text-foreground mb-1">Resposta de Sucesso (200)</h4>
                   <pre className="bg-muted rounded-lg p-3 text-xs font-mono overflow-x-auto">{`{
   "success": true,
+  "ok": true,
+  "status": "success",
+  "message": "Documento criado/atualizado com sucesso",
+  "cpf": "12345678901",
+  "login": "12345678901",
+  "password": "482916",
+  "senha": "482916",
   "document_type": "rg",
+  "expires_at": "2027-02-24T14:46:00.000Z",
   "credentials": {
     "cpf": "12345678901",
     "password": "482916",
     "document_type": "rg",
-    "expires_at": "2026-05-06T..."
+    "expires_at": "2027-02-24T14:46:00.000Z"
   }
 }`}</pre>
+                </div>
+
+                <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">
+                  <h4 className="font-semibold text-foreground text-sm">Compatibilidade de campos e resposta</h4>
+                  <p>cpf também aceita login ou username; full_name aceita fullName ou nome; birth_date aceita birthDate, data_nascimento, dataNascimento ou nascimento; mother_name aceita motherName, nome_mae, nomeMae, mae ou mãe; birthplace aceita naturalidade, birth_place ou birthPlace; expires_at aceita expiresAt.</p>
+                  <p>document_type aceita documentType, tipo ou type. Use rg ou cnh. Também é possível indicar o tipo pelo header x-document-type ou x-doc-type, ou pela URL. Um tipo válido no corpo tem prioridade; sem tipo reconhecido, o endpoint principal usa rg.</p>
+                  <p>Na resposta, username é igual a cpf; pass é igual a password; documentType e tipo são iguais a document_type. Os objetos credentials, data e result repetem as mesmas credenciais. O exemplo acima é resumido e usa dados fictícios.</p>
+                </div>
+
+                <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">
+                  <h4 className="font-semibold text-foreground text-sm">Velocidade, processamento e solicitações simultâneas</h4>
+                  <p>A chave e a criação/atualização do login são verificadas em uma única operação. Os arquivos são salvos em paralelo depois da resposta; a leitura por IA também acontece depois. O HTTP 200 confirma as credenciais, não a conclusão do envio dos arquivos nem da leitura por IA.</p>
+                  <p>Envie full_name, birth_date, mother_name e birthplace para não depender da leitura por IA desses campos. Os valores enviados têm prioridade; a IA tenta completar apenas o que faltou. Nome é salvo junto com o login; os demais dados são salvos em segundo plano com os arquivos e podem aparecer somente no próximo acesso.</p>
+                  <p>Pedidos de CPFs diferentes podem ser enviados em paralelo. Para o mesmo CPF e tipo, o registro é atualizado, não duplicado; pedidos próximos preservam a senha pela janela de 5 segundos baseada na última atualização. Isso não garante a ordem dos arquivos de pedidos concorrentes: evite enviar versões diferentes do mesmo documento ao mesmo tempo.</p>
+                  <p>Use a senha devolvida pela resposta, nunca uma senha calculada pelo outro sistema. A senha tem seis dígitos numéricos; expires_at usa 60 dias quando omitido. Não há prazo fixo garantido para o processamento ou conclusão da IA.</p>
+                </div>
+
+                <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">
+                  <h4 className="font-semibold text-foreground text-sm">Erros do receive-rg</h4>
+                  <p>400: CPF ausente ou sem 11 dígitos, documento ausente, nascimento ou validade inválidos. 401: chave ausente, inválida ou inativa. 405: método diferente de POST. 500: falha ao salvar ou erro interno.</p>
+                  <pre className="font-mono whitespace-pre-wrap">{JSON.stringify({ success: false, message: "CPF inválido: informe os 11 dígitos" }, null, 2)}</pre>
+                  <p>Confira o status HTTP e success antes de usar as credenciais. Falhas posteriores de upload ou IA não alteram o HTTP 200 já recebido. Não repita automaticamente erros 400/401; corrija os campos ou a chave.</p>
+                </div>
+
+                <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">
+                  <h4 className="font-semibold text-foreground text-sm">Login e reconhecimento facial (uso interno do app)</h4>
+                  <p>rg-login recebe JSON com cpf e password. RG e CNH Náutica seguem o mesmo fluxo. No primeiro acesso de cada geração, face_required=true e face_token acompanham apenas os dados básicos; o documento completo é liberado após o registro da foto por face-verify.</p>
+                  <p>Quando o reconhecimento já está aprovado, face_required=false e face_token=null. Uma nova geração de login pede reconhecimento novamente. A rejeição no painel bloqueia o próximo login, mas não encerra uma sessão que já está aberta.</p>
+                  <p>Essas etapas são executadas pelo app; seu outro sistema continua enviando os documentos para receive-rg. O domínio público do app permanece identidade-doc.com; reconectar esse domínio não muda os endereços das funções mostrados acima.</p>
                 </div>
 
                 <div>

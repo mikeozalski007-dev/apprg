@@ -110,7 +110,7 @@ const DadosContent = ({ doc }: { doc: UserDoc }) => {
         <button type="button" onClick={() => setPhotoOpen(true)} aria-label="Alterar foto"
           className="relative block w-full aspect-[471/340] bg-muted overflow-hidden">
           {photo && !photoBroken ? (
-            <img src={photo} alt="Foto do titular" className="w-full h-full object-cover object-top"
+            <img src={photo} alt="Foto do titular" className="w-full h-full object-contain"
               onError={() => setPhotoBroken(true)} />
           ) : (
             <span className="w-full h-full flex items-center justify-center text-6xl font-bold text-primary/60">

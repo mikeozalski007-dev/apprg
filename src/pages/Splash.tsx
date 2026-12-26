@@ -21,13 +21,13 @@ const Splash = () => {
   }, [navigate]);
 
   return (
-    <div className="h-screen bg-card flex flex-col overflow-hidden">
-      {/* Hero image - full bleed, fills all space above button */}
-      <div className="flex-1 min-h-0">
+    <div className="min-h-[100dvh] bg-card flex flex-col">
+      {/* Preserve the original artwork proportions, regardless of viewport height. */}
+      <div className="w-full shrink-0">
         <img
           src={splashHero}
           alt="gov.br"
-          className="w-full h-full object-cover object-center"
+          className="w-full h-auto"
           loading="eager"
           decoding="sync"
           style={{ display: 'block' }}
