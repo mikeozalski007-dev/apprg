@@ -242,7 +242,7 @@ const FaceRecognition = () => {
             </Tip>
           </ul>
         </main>
-        <div className="fixed bottom-0 inset-x-0 bg-white px-4 pt-3 pb-5" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
+        <div className="fixed bottom-0 inset-x-app bg-white px-4 pt-3 pb-5" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
           <button type="button" onClick={() => setStage("camera")}
             className="block mx-auto w-full max-w-md h-14 rounded-full bg-primary text-primary-foreground text-[18px] shadow-lg active:scale-[0.98] transition-transform">
             Fazer reconhecimento facial
@@ -258,7 +258,7 @@ const FaceRecognition = () => {
   const showManual = stage === "camera" && cam === "ready" && detectorState === "failed";
 
   return (
-    <div ref={holderRef} className="fixed inset-0 bg-black text-white z-50 overflow-hidden font-raleway">
+    <div ref={holderRef} className="fixed inset-y-0 inset-x-app bg-black text-white z-50 overflow-hidden font-raleway">
       <video ref={videoRef} playsInline muted autoPlay
         className={`absolute inset-0 w-full h-full object-cover -scale-x-100 ${stage === "camera" && cam === "ready" ? "opacity-100" : "opacity-0"}`} />
       {frozen && <img src={frozen} alt="" className="absolute inset-0 w-full h-full object-cover -scale-x-100 opacity-40" />}

@@ -49,7 +49,7 @@ const QrScanner = () => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black text-white flex flex-col z-50">
+    <div className="fixed inset-y-0 inset-x-app bg-black text-white flex flex-col z-50">
       <video ref={videoRef} playsInline muted autoPlay
         className={`absolute inset-0 w-full h-full object-cover ${state === "ready" ? "opacity-100" : "opacity-0"}`} />
 

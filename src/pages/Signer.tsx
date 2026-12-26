@@ -200,7 +200,7 @@ const Signer = () => {
         </section>
 
         {stuck && (
-          <div className="fixed top-0 inset-x-0 z-30">
+          <div className="fixed top-0 inset-x-app z-30">
             <div className="mx-auto max-w-[520px] bg-white px-3 pt-3 pb-2 shadow-[0_6px_10px_rgba(0,0,0,0.35)]"><Stepper step={step} compact /></div>
           </div>
         )}
@@ -321,13 +321,13 @@ const Signer = () => {
           )}
         </main>
 
-        <span aria-hidden className="pointer-events-none fixed right-2.5 top-[55%] z-20 w-11 h-11 rounded-lg bg-[#1a5fe0] flex items-center justify-center cursor-default select-none">
+        <span aria-hidden className="pointer-events-none fixed right-[calc(max(0px,50%_-_var(--app-width)/2)_+_10px)] top-[55%] z-20 w-11 h-11 rounded-lg bg-[#1a5fe0] flex items-center justify-center cursor-default select-none">
           <Hand className="w-5 h-5 text-white -mr-1.5 -rotate-12" /><Hand className="w-5 h-5 text-white -ml-1.5 rotate-12" />
         </span>
       </div>
 
       {modal && (
-        <div className="fixed inset-0 z-40 bg-black/55 flex items-center justify-center px-5" role="dialog" aria-modal="true" aria-label="Assinar documentos">
+        <div className="fixed inset-y-0 inset-x-app z-40 bg-black/55 flex items-center justify-center px-5" role="dialog" aria-modal="true" aria-label="Assinar documentos">
           <div className="relative w-full max-w-[400px] bg-white rounded-3xl px-6 pt-10 pb-5">
             <span className="absolute -top-6 left-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-[#ffc107] flex items-center justify-center text-white text-[30px] font-extrabold">!</span>
             <p className="text-[18px] leading-snug">Você pode carregar <strong>até cinco documentos</strong> e assiná-los todos de uma vez!</p>
@@ -343,7 +343,7 @@ const Signer = () => {
       )}
 
       {viewing && (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col">
+        <div className="fixed inset-y-0 inset-x-app z-50 bg-white flex flex-col">
           <div className="flex items-center justify-between px-3 py-2 border-b border-[#ddd] bg-white">
             <span className="truncate text-[15px] text-[#222]">{viewing.name}</span>
             <button type="button" onClick={() => setViewing(null)} aria-label="Fechar documento" className="w-9 h-9 flex items-center justify-center"><X className="w-6 h-6" /></button>

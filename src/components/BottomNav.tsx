@@ -15,7 +15,7 @@ const BottomNav = ({ active }: { active: NavKey }) => {
   const navigate = useNavigate();
   return (
     <nav aria-label="Navegação principal"
-      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-card border-t border-border z-30"
+      className="fixed bottom-0 inset-x-app bg-card border-t border-border z-30"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <ul className="flex items-end justify-around px-1 pt-2 pb-2">
         {items.map(({ key, label, icon: Icon, to }) => {

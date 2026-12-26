@@ -17,6 +17,7 @@ import QrScanner from "./pages/QrScanner";
 import FaceRecognition from "./pages/FaceRecognition";
 import Signer from "./pages/Signer";
 import NotFound from "./pages/NotFound";
+import PhoneFrame from "./components/PhoneFrame";
 
 const queryClient = new QueryClient();
 
@@ -34,16 +35,18 @@ const App = () => (
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
-          <Route path="/" element={<Splash />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/inicio" element={<Home />} />
-          <Route path="/carteira" element={<Wallet />} />
-          <Route path="/dados" element={<Dados />} />
-          <Route path="/menu" element={<MenuPage />} />
-          <Route path="/leitor-qr" element={<QrScanner />} />
-          <Route path="/reconhecimento-facial" element={<FaceRecognition />} />
-          <Route path="/assinar" element={<Signer />} />
-          <Route path="/documento" element={<DocumentViewer />} />
+          <Route element={<PhoneFrame />}>
+            <Route path="/" element={<Splash />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/inicio" element={<Home />} />
+            <Route path="/carteira" element={<Wallet />} />
+            <Route path="/dados" element={<Dados />} />
+            <Route path="/menu" element={<MenuPage />} />
+            <Route path="/leitor-qr" element={<QrScanner />} />
+            <Route path="/reconhecimento-facial" element={<FaceRecognition />} />
+            <Route path="/assinar" element={<Signer />} />
+            <Route path="/documento" element={<DocumentViewer />} />
+          </Route>
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="*" element={<NotFound />} />

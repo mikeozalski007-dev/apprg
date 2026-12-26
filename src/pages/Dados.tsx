@@ -185,7 +185,7 @@ const DadosContent = ({ doc }: { doc: UserDoc }) => {
         </main>
       </div>
 
-      <div className="fixed inset-x-0 bottom-24 mx-auto max-w-md pointer-events-none z-20 flex justify-end px-3.5">
+      <div className="fixed inset-x-app bottom-24 pointer-events-none z-20 flex justify-end px-3.5">
         <button type="button" onClick={share} aria-label="Compartilhar"
           className="pointer-events-auto w-[52px] h-[52px] rounded-full bg-accent text-accent-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform">
           <Share2 className="w-6 h-6" />
