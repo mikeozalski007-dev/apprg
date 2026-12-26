@@ -18,22 +18,18 @@ serve(async (req) => {
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const supabaseAuth = createClient(
+    const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } }
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
     );
 
-    const { data: { user }, error: userError } = await supabaseAuth.auth.getUser();
+    const token = authHeader.slice("Bearer ".length).trim();
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
     if (userError || !user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
 
     const { data: roles } = await supabase
       .from("user_roles").select("role")
@@ -45,10 +41,21 @@ serve(async (req) => {
     }
 
     const cols = "id, cpf, full_name, password, original_pdf_url, expires_at, created_at";
-    const [rgRes, cnhRes] = await Promise.all([
-      supabase.from("rg_documents").select(cols).order("created_at", { ascending: false }),
-      supabase.from("cnh_documents").select(cols).order("created_at", { ascending: false }),
-    ]);
+    // The data API returns at most 1,000 rows per request: read every page.
+    const fetchAll = async (table: "rg_documents" | "cnh_documents") => {
+      const pageSize = 1000;
+      const rows: Record<string, unknown>[] = [];
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase.from(table).select(cols)
+          .order("created_at", { ascending: false }).order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
+        if (error) return { data: null, error };
+        rows.push(...(data ?? []));
+        if (!data || data.length < pageSize) break;
+      }
+      return { data: rows, error: null };
+    };
+    const [rgRes, cnhRes] = await Promise.all([fetchAll("rg_documents"), fetchAll("cnh_documents")]);
 
     if (rgRes.error || cnhRes.error) {
       return new Response(
@@ -60,7 +67,7 @@ serve(async (req) => {
     const rgDocs = (rgRes.data || []).map((d) => ({ ...d, document_type: "rg" as const }));
     const cnhDocs = (cnhRes.data || []).map((d) => ({ ...d, document_type: "cnh" as const }));
     const documents = [...rgDocs, ...cnhDocs].sort((a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      new Date(String(b.created_at)).getTime() - new Date(String(a.created_at)).getTime()
     );
 
     return new Response(

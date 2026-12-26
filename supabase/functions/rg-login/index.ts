@@ -6,25 +6,29 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const supabase = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { cpf, password } = await req.json();
+    let body: Record<string, unknown> = {};
+    try { body = (await req.json()) ?? {}; } catch { body = {}; }
+    const cpf = String(body.cpf ?? "").replace(/\D/g, "");
+    const password = typeof body.password === "string" || typeof body.password === "number" ? String(body.password).trim() : "";
 
-    if (!cpf || !password) {
+    if (!cpf || !password || cpf.length > 14 || password.length > 64) {
       return new Response(
         JSON.stringify({ success: false, message: "CPF e senha são obrigatórios" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
 
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
@@ -41,23 +45,15 @@ serve(async (req) => {
       );
     }
 
-    // Try RG first, then CNH. The password is what differentiates between them
-    // when the same CPF exists in both tables.
-    let docType: "rg" | "cnh" = "rg";
-    let { data: doc, error } = await supabase
-      .from("rg_documents").select("*")
-      .eq("cpf", cpf).eq("password", password).maybeSingle();
-
-    if (!doc) {
-      const cnhResult = await supabase
-        .from("cnh_documents").select("*")
-        .eq("cpf", cpf).eq("password", password).maybeSingle();
-      if (cnhResult.data) {
-        doc = cnhResult.data;
-        error = null;
-        docType = "cnh";
-      }
-    }
+    // RG has priority; the password is what differentiates the two when the
+    // same CPF exists in both tables. Both lookups run at the same time.
+    const [rgResult, cnhResult] = await Promise.all([
+      supabase.from("rg_documents").select("*").eq("cpf", cpf).eq("password", password).maybeSingle(),
+      supabase.from("cnh_documents").select("*").eq("cpf", cpf).eq("password", password).maybeSingle(),
+    ]);
+    const docType: "rg" | "cnh" = rgResult.data ? "rg" : "cnh";
+    const doc = rgResult.data ?? cnhResult.data;
+    const error = doc ? null : (rgResult.error ?? cnhResult.error);
 
     if (!doc || error) {
       // Check if CPF exists in either table to give a more accurate message? No — for security, keep generic.
@@ -109,6 +105,7 @@ serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
+    console.error("rg-login error:", err);
     return new Response(
       JSON.stringify({ success: false, message: "Erro interno do servidor" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

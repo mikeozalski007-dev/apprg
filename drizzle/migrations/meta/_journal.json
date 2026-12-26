@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798290111225,
+      "tag": "0000_estrutura_inicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798290161818,
+      "tag": "0001_restringir_funcoes_internas",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798290191900,
+      "tag": "0002_dono_unico_e_api_rapida",
+      "breakpoints": true
+    }
+  ]
+}

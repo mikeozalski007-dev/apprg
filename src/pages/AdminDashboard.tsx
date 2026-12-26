@@ -282,10 +282,10 @@ const AdminDashboard = () => {
     setAdding(false);
   };
 
-  const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-  const apiBaseUrl = `https://${projectId}.supabase.co/functions/v1/receive-rg`;
+  const functionsBaseUrl = `${String(import.meta.env.VITE_SUPABASE_URL).replace(/\/$/, "")}/functions/v1`;
+  const apiBaseUrl = `${functionsBaseUrl}/receive-rg`;
   const cnhApiUrl = `${apiBaseUrl}/cnh`;
-  const loginEndpoint = `https://${projectId}.supabase.co/functions/v1/rg-login`;
+  const loginEndpoint = `${functionsBaseUrl}/rg-login`;
   const publicAppUrl = "https://identidade-doc.com";
   const copyText = (text: string) => navigator.clipboard.writeText(text);
 

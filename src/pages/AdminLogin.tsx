@@ -119,9 +119,18 @@ const AdminLogin = () => {
       }
 
       clearAttempts();
-      setSignupDone(true);
       setSignupOpen(false);
-      setEmail(signupEmail.trim().toLowerCase());
+      const ownerEmail = signupEmail.trim().toLowerCase();
+
+      // No email confirmation: the owner goes straight into the panel.
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: ownerEmail, password: signupPassword });
+      if (!signInError) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      setSignupDone(true);
+      setEmail(ownerEmail);
       setSignupPassword("");
       setSignupConfirm("");
       setMode("login");
@@ -129,7 +138,7 @@ const AdminLogin = () => {
       setSignupError("Erro de conexão. Tente novamente.");
     }
     setCreating(false);
-  }, [signupEmail, signupPassword, signupConfirm]);
+  }, [signupEmail, signupPassword, signupConfirm, navigate]);
 
   // Update lockout timer
   useEffect(() => {
