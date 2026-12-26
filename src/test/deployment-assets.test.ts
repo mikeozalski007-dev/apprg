@@ -22,3 +22,11 @@ describe('Arquivos locais do reconhecimento na VPS e no Android', () => {
     await expect(downloadAsset(asset, ['https://meudocdigital.com'], vi.fn().mockResolvedValue(new Response('ausente', { status: 404 })))).rejects.toThrow('Não foi possível empacotar model.task');
   });
 });
+describe('Modelos do reconhecimento sem depender do domínio', () => {
+  it('usa a cópia instalada pelo npm quando o tamanho confere', async () => {
+    const { readLocalAsset } = await import('../../scripts/materializar-assets.mjs');
+    const wasm = { url: '/__l5e/assets-v1/x/vision_wasm_internal.js', original_filename: 'vision_wasm_internal.js', size: 345233 };
+    expect((await readLocalAsset(wasm))?.length).toBe(345233);
+    expect(await readLocalAsset({ ...wasm, size: 1 })).toBeNull();
+  });
+});

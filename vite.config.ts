@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => ({
   },
   build: {
     target: "es2022",
+    // The signer screen bundles pdf.js and pdf-lib and loads on its own; no need to warn about it.
+    chunkSizeWarningLimit: 2000,
   },
   optimizeDeps: {
     esbuildOptions: {

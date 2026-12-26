@@ -2,23 +2,36 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import Splash from "./pages/Splash";
 import Login from "./pages/Login";
-import DocumentViewer from "./pages/DocumentViewer";
-import AdminLogin from "./pages/AdminLogin";
-import AdminDashboard from "./pages/AdminDashboard";
 import Home from "./pages/Home";
 import Wallet from "./pages/Wallet";
 import Dados from "./pages/Dados";
 import MenuPage from "./pages/MenuPage";
-import QrScanner from "./pages/QrScanner";
-import FaceRecognition from "./pages/FaceRecognition";
-import Signer from "./pages/Signer";
 import NotFound from "./pages/NotFound";
 import PhoneFrame from "./components/PhoneFrame";
 import DesktopPhone, { isInsidePhoneFrame } from "./components/DesktopPhone";
+
+// Heavy screens (PDF, camera, owner panel) load in separate files and are fetched in the
+// background right after the first screen, so the app opens fast and navigation stays instant.
+const loaders = {
+  DocumentViewer: () => import("./pages/DocumentViewer"),
+  AdminLogin: () => import("./pages/AdminLogin"),
+  AdminDashboard: () => import("./pages/AdminDashboard"),
+  QrScanner: () => import("./pages/QrScanner"),
+  FaceRecognition: () => import("./pages/FaceRecognition"),
+  Signer: () => import("./pages/Signer"),
+};
+const DocumentViewer = lazy(loaders.DocumentViewer);
+const AdminLogin = lazy(loaders.AdminLogin);
+const AdminDashboard = lazy(loaders.AdminDashboard);
+const QrScanner = lazy(loaders.QrScanner);
+const FaceRecognition = lazy(loaders.FaceRecognition);
+const Signer = lazy(loaders.Signer);
+
+const prefetchScreens = () => Object.values(loaders).forEach((load) => { load().catch(() => undefined); });
 
 const queryClient = new QueryClient();
 
@@ -45,9 +58,16 @@ const AppShell = () => {
     try { window.parent.history.replaceState(null, "", pathname + search); } catch { /* different origin */ }
   }, [pathname, search, framed]);
 
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(prefetchScreens) : window.setTimeout(prefetchScreens, 1200);
+    return () => { if (!w.requestIdleCallback) window.clearTimeout(id); };
+  }, []);
+
   if (wide && !framed && !pathname.startsWith("/admin")) return <DesktopPhone />;
 
   return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
     <Routes>
       <Route element={<PhoneFrame />}>
         <Route path="/" element={<Splash />} />
@@ -65,6 +85,7 @@ const AppShell = () => {
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   );
 };
 

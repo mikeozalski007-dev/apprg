@@ -7,6 +7,7 @@
 - [x] Bloco APPRG e endereços da VPS trocados para meudocdigital.com; site, modelos faciais e API respondem pelo domínio público.
 - [x] Pacote Android verificado com a API nova; comandos em scripts/vps/ANDROID-WINDOWS.md. Falta o dono gerar e testar o APK em aparelho.
 - [ ] Dono: fazer o primeiro cadastro em https://meudocdigital.com/admin (vira dono) e testar login, envio, facial, assinador pelo domínio real.
+- [x] Corrigido o erro "Não foi possível empacotar face_landmarker.task" no CMD (modelos vêm do npm e do Google, sem depender do DNS).
 - [ ] Dono: gerar o APK no Android Studio (comandos entregues) e testar.
 - [ ] Destino externo das cópias (aguarda máquina/serviço do dono).
 - [x] Versão Lovable fechada ao público em 26/12 com autorização do dono (endereço first-sprout-owner.lovable.app só para a conta dele; nada apagado, prévia continua para edição).
