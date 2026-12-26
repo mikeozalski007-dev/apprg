@@ -4,7 +4,8 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, MoreVertical, Share2
 import { downloadBlob } from "@/lib/download";
 import govbrLogo from "@/assets/govbr-logo.png";
 import BottomNav from "@/components/BottomNav";
-import { logout } from "@/lib/session";
+import { logout, storeCrop } from "@/lib/session";
+import { supabase } from "@/integrations/supabase/client";
 
 interface DocData {
   id: string;
@@ -65,6 +66,8 @@ const clearDocumentImageCaches = (docId: string) => {
   }
 };
 
+const CROP_FIELDS = "front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height, extra_x, extra_y, extra_width, extra_height";
+
 const SLIDE_LABEL: Record<Tab, string> = { front: "Frente", back: "Meio", extra: "Verso", qrcode: "QR Code" };
 
 const DocumentViewer = () => {
@@ -87,6 +90,8 @@ const DocumentViewer = () => {
   const menuRef = useRef<HTMLDivElement>(null);
   // The original PDF is fetched in the background so the share sheet can open straight from the tap.
   const pdfFile = useRef<{ url: string; file: Promise<File | null> } | null>(null);
+  // Only the cut for the latest crop settings may reach the screen.
+  const wantedKey = useRef("");
 
   const preparePdf = useCallback((d: DocData | null): Promise<File | null> => {
     const url = d?.original_pdf_url;
@@ -133,6 +138,7 @@ const DocumentViewer = () => {
   };
 
   const processPdfCrops = useCallback(async (pdfUrl: string, cropSettings: CropSettings, cacheKey: string) => {
+    wantedKey.current = cacheKey;
     if (imageCache[cacheKey]) {
       setProcessedImages(imageCache[cacheKey]);
       return;
@@ -190,15 +196,16 @@ const DocumentViewer = () => {
       } catch {
         // localStorage might be full, ignore
       }
-      setProcessedImages(results);
+      if (wantedKey.current === cacheKey) setProcessedImages(results);
     } catch (err) {
       console.error("PDF processing failed:", err);
     } finally {
-      setProcessing(false);
+      if (wantedKey.current === cacheKey) setProcessing(false);
     }
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const session = localStorage.getItem("rg_session");
     if (!session) { navigate("/"); return; }
     if (localStorage.getItem("rg_face_token")) { navigate("/reconhecimento-facial", { replace: true }); return; }
@@ -222,25 +229,39 @@ const DocumentViewer = () => {
         return;
       }
 
-      setSlides(hasExtra(cropSettings) ? ["front", "back", "extra", "qrcode"] : ["front", "back", "qrcode"]);
-      const cacheKey = buildCropCacheKey(parsed, cropSettings);
+      const show = (crop: CropSettings | null) => {
+        setSlides(hasExtra(crop) ? ["front", "back", "extra", "qrcode"] : ["front", "back", "qrcode"]);
+        const cacheKey = buildCropCacheKey(parsed, crop);
+        wantedKey.current = cacheKey;
+        if (imageCache[cacheKey]) { setProcessedImages(imageCache[cacheKey]); return; }
+        const cachedImages = localStorage.getItem(cacheKey);
+        if (cachedImages) {
+          try {
+            const imgs = JSON.parse(cachedImages) as Images;
+            setProcessedImages(imgs);
+            imageCache[cacheKey] = imgs;
+            return;
+          } catch { /* cut again */ }
+        }
+        if (parsed.original_pdf_url && crop) {
+          setProcessedImages(null);
+          clearDocumentImageCaches(parsed.id);
+          processPdfCrops(parsed.original_pdf_url, crop, cacheKey);
+        }
+      };
+      show(cropSettings);
 
-      if (imageCache[cacheKey]) { setProcessedImages(imageCache[cacheKey]); return; }
-      const cachedImages = localStorage.getItem(cacheKey);
-      if (cachedImages) {
-        try {
-          const imgs = JSON.parse(cachedImages) as Images;
-          setProcessedImages(imgs);
-          imageCache[cacheKey] = imgs;
-          return;
-        } catch { /* cut again */ }
-      }
-
-      if (parsed.original_pdf_url && cropSettings) {
-        clearDocumentImageCaches(parsed.id);
-        processPdfCrops(parsed.original_pdf_url, cropSettings, cacheKey);
-      }
+      // The owner can move the crops at any time: the latest ones replace what was saved at sign-in.
+      const kind = parsed.document_type === "cnh" ? "cnh" : "rg";
+      void supabase.from("crop_settings").select(CROP_FIELDS).eq("name", kind === "cnh" ? "cnh" : "default").maybeSingle()
+        .then(({ data, error }) => {
+          if (cancelled || error || !data) return;
+          const fresh = data as unknown as CropSettings;
+          storeCrop(kind, fresh, parsed.id);
+          if (getCropSignature(fresh) !== getCropSignature(cropSettings)) show(fresh);
+        });
     } catch { navigate("/"); }
+    return () => { cancelled = true; };
   }, [navigate, processPdfCrops]);
 
   useEffect(() => { setZoomed(false); }, [activeTab]);

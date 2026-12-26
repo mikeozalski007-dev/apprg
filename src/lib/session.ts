@@ -113,6 +113,22 @@ export function selectDocument(id: string): boolean {
   return true;
 }
 
+/** Keeps the latest crop settings of a document type (and of the open document, when it is that type). */
+export function storeCrop(kind: DocKind, crop: unknown, openDocId?: string) {
+  if (!crop) return;
+  try {
+    const crops = (JSON.parse(localStorage.getItem(CROPS_KEY) ?? "null") ?? {}) as Partial<Record<DocKind, unknown>>;
+    crops[kind] = crop;
+    localStorage.setItem(CROPS_KEY, JSON.stringify(crops));
+  } catch {
+    localStorage.setItem(CROPS_KEY, JSON.stringify({ [kind]: crop }));
+  }
+  const open = getSession();
+  if (open && (!openDocId || open.id === openDocId) && (open.document_type === "cnh" ? "cnh" : "rg") === kind) {
+    localStorage.setItem("rg_crop_settings", JSON.stringify(crop));
+  }
+}
+
 export function isExpired(doc: UserDoc): boolean {
   return new Date(doc.expires_at).getTime() <= Date.now();
 }

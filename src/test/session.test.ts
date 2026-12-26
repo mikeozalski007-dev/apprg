@@ -63,3 +63,28 @@ describe("carteira com RG e CNH Náutica", () => {
     expect(getSession()).toBeNull();
   });
 });
+
+import { storeCrop } from "@/lib/session";
+
+describe("recortes novos do painel do dono", () => {
+  const rg = { id: "rg1", cpf: "1", full_name: "A", expires_at: "2999-01-01", document_type: "rg" } as unknown as UserDoc;
+  const cnh = { id: "cnh1", cpf: "1", full_name: "A", expires_at: "2999-01-01", document_type: "cnh" } as unknown as UserDoc;
+  it("o recorte novo do tipo aberto substitui o salvo no login, sem precisar entrar de novo", () => {
+    saveLogin(rg, { front_x: 1 }, { documents: [rg, cnh], crops: { rg: { front_x: 1 }, cnh: { front_x: 2 } } });
+    storeCrop("rg", { front_x: 9 }, "rg1");
+    expect(JSON.parse(localStorage.getItem("rg_crop_settings")!)).toEqual({ front_x: 9 });
+    selectDocument("cnh1");
+    expect(JSON.parse(localStorage.getItem("rg_crop_settings")!)).toEqual({ front_x: 2 });
+    selectDocument("rg1");
+    expect(JSON.parse(localStorage.getItem("rg_crop_settings")!)).toEqual({ front_x: 9 });
+    logout();
+  });
+  it("o recorte de outro tipo não troca o do documento aberto", () => {
+    saveLogin(rg, { front_x: 1 }, { documents: [rg, cnh], crops: { rg: { front_x: 1 }, cnh: { front_x: 2 } } });
+    storeCrop("cnh", { front_x: 7 });
+    expect(JSON.parse(localStorage.getItem("rg_crop_settings")!)).toEqual({ front_x: 1 });
+    selectDocument("cnh1");
+    expect(JSON.parse(localStorage.getItem("rg_crop_settings")!)).toEqual({ front_x: 7 });
+    logout();
+  });
+});
