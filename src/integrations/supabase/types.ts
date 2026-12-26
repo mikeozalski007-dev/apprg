@@ -181,6 +181,7 @@ export type Database = {
           photo_path: string
           reviewed_at: string | null
           status: string
+          video_path: string | null
         }
         ComputedFields: never
         Insert: {
@@ -193,6 +194,7 @@ export type Database = {
           photo_path: string
           reviewed_at?: string | null
           status?: string
+          video_path?: string | null
         }
         Update: {
           cpf?: string
@@ -204,6 +206,7 @@ export type Database = {
           photo_path?: string
           reviewed_at?: string | null
           status?: string
+          video_path?: string | null
         }
         Relationships: []
       }

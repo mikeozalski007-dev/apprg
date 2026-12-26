@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2, Download } from "lucide-react";
+import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2, Download, Video } from "lucide-react";
 import CropOverlayEditor from "@/components/CropOverlayEditor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { downloadBlob } from "@/lib/download";
@@ -27,7 +27,7 @@ type Section = "api" | "crop" | "documents" | "faces" | "add" | "profile";
 
 interface FaceItem {
   id: string; document_type: "rg" | "cnh"; cpf: string; full_name: string | null;
-  status: "approved" | "rejected"; created_at: string; reviewed_at: string | null; photo_url: string | null;
+  status: "approved" | "rejected"; created_at: string; reviewed_at: string | null; photo_url: string | null; video_url: string | null;
 }
 type DocFilter = "all" | "rg" | "cnh";
 type CropTab = "rg" | "cnh";
@@ -161,6 +161,25 @@ const AdminDashboard = () => {
       void loadFaces(faces.length);
     }
   }, [activeSection, loadingFaces, facesError, faces.length, facesTotal, loadFaces]);
+
+  const downloadFaceVideo = async (f: FaceItem) => {
+    if (!f.video_url) return;
+    setDownloadingId(`v-${f.id}`);
+    try {
+      const res = await fetch(f.video_url);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const ext = blob.type.includes("mp4") ? "mp4" : "webm";
+      const safe = (f.full_name || "rosto").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+      const day = new Date(f.created_at).toISOString().slice(0, 10);
+      downloadBlob(blob, `gravacao_${safe}_${f.cpf}_${day}.${ext}`);
+    } catch (err) {
+      console.error("Download face video failed:", err);
+      window.open(f.video_url, "_blank", "noopener");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const downloadFace = async (f: FaceItem) => {
     if (!f.photo_url) return;
@@ -937,7 +956,7 @@ curl -X POST "${apiBaseUrl}" \\
               <div>
                 <h2 className="text-xl font-bold">Reconhecimento facial</h2>
                 <p className="text-sm text-muted-foreground">
-                  Quem confirmou o rosto no primeiro acesso ({facesTotal}). Todos entram aprovados; rejeitar bloqueia o login.
+                  Quem confirmou o rosto no primeiro acesso ({facesTotal}), com a foto e a gravação da câmera. Todos entram aprovados; rejeitar bloqueia o login.
                 </p>
               </div>
               <button onClick={() => void loadFaces(0)} disabled={loadingFaces}
@@ -961,6 +980,12 @@ curl -X POST "${apiBaseUrl}" \\
                       </button>
                     )
                     : <div className="w-full aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">Foto indisponível</div>}
+                  {f.video_url && (
+                    <button type="button" onClick={() => setViewFace(f)} aria-label={`Ver gravação de ${f.full_name ?? f.cpf}`}
+                      className="w-full flex items-center justify-center gap-2 bg-primary/10 text-primary text-xs font-semibold py-2">
+                      <Video className="w-3.5 h-3.5" /> Ver gravação da câmera
+                    </button>
+                  )}
                   <div className="p-3 space-y-2">
                     <div>
                       <p className="font-semibold text-sm truncate">{f.full_name || "Sem nome"}</p>
@@ -1007,12 +1032,23 @@ curl -X POST "${apiBaseUrl}" \\
               </button>
             )}
             <Dialog open={!!viewFace} onOpenChange={(o) => { if (!o) setViewFace(null); }}>
-              <DialogContent className="max-w-2xl p-3">
+              <DialogContent className="max-w-2xl p-3 max-h-[95vh] overflow-y-auto">
                 <DialogTitle className="pr-6 text-base">{viewFace?.full_name || "Sem nome"}</DialogTitle>
                 <DialogDescription className="text-xs">
                   {viewFace ? `${new Date(viewFace.created_at).toLocaleString("pt-BR")} · ${viewFace.document_type === "cnh" ? "CHA Náutica" : "RG"}` : ""}
                 </DialogDescription>
                 {viewFace?.photo_url && <img src={viewFace.photo_url} alt={`Rosto de ${viewFace.full_name ?? viewFace.cpf}`} className="w-full max-h-[70vh] object-contain rounded bg-muted" />}
+                {viewFace?.video_url && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground">Gravação da câmera, da abertura até a foto</p>
+                    <video key={viewFace.id} src={viewFace.video_url} controls playsInline preload="metadata"
+                      className="w-full max-h-[50vh] rounded bg-black" />
+                    <button onClick={() => void downloadFaceVideo(viewFace)} disabled={downloadingId === `v-${viewFace.id}`}
+                      className="mx-auto flex items-center gap-2 text-sm font-semibold text-primary border border-primary/40 rounded-full px-5 py-2 disabled:opacity-60">
+                      {downloadingId === `v-${viewFace.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Baixar gravação
+                    </button>
+                  </div>
+                )}
                 {viewFace && (
                   <button onClick={() => void downloadFace(viewFace)} disabled={downloadingId === viewFace.id}
                     className="mx-auto flex items-center gap-2 text-sm font-semibold text-primary border border-primary/40 rounded-full px-5 py-2 disabled:opacity-60">

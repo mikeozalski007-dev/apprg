@@ -28,6 +28,21 @@ const Tip = ({ icon, children, boxed }: { icon: React.ReactNode; children: React
   </li>
 );
 
+/** Sends the recording of the recognition to the owner panel in the background (a few tries, never blocks the user). */
+async function uploadRecording(token: string, recording: Promise<Blob | null> | null) {
+  try {
+    const blob = recording ? await recording : null;
+    if (!blob || blob.size < 1000 || blob.size > 24_000_000) return;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { error } = await supabase.functions.invoke("face-video", { body: blob, headers: { "x-face-token": token } });
+      if (!error) return;
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  } catch (e) {
+    console.error("Recording upload failed:", e);
+  }
+}
+
 const FaceRecognition = () => {
   const navigate = useNavigate();
   const [stage, setStage] = useState<Stage>("tips");
@@ -43,6 +58,8 @@ const FaceRecognition = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<FaceDetector | null>(null);
   const photoRef = useRef<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingRef = useRef<Promise<Blob | null> | null>(null);
 
   // Without a session, or when there is nothing left to confirm, this screen has no purpose.
   useEffect(() => {
@@ -59,10 +76,42 @@ const FaceRecognition = () => {
     return () => { alive = false; };
   }, []);
 
+  // Records the camera from the moment it opens until the face is confirmed (sent to the owner panel).
+  const startRecording = useCallback((stream: MediaStream) => {
+    recordingRef.current = null;
+    if (typeof MediaRecorder === "undefined") return;
+    try {
+      const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"]
+        .find((t) => MediaRecorder.isTypeSupported(t));
+      const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 900_000 });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recordingRef.current = new Promise<Blob | null>((resolve) => {
+        recorder.onstop = () => resolve(chunks.length ? new Blob(chunks, { type: recorder.mimeType || "video/webm" }) : null);
+        recorder.onerror = () => resolve(null);
+      });
+      recorder.start(1000);
+      recorderRef.current = recorder;
+    } catch (e) {
+      console.error("Recording not available:", e);
+      recorderRef.current = null;
+      recordingRef.current = null;
+    }
+  }, []);
+
+  const endRecording = useCallback(() => {
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder && recorder.state !== "inactive") {
+      try { recorder.stop(); } catch { /* already stopped */ }
+    }
+  }, []);
+
   const stopCamera = useCallback(() => {
+    endRecording();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-  }, []);
+  }, [endRecording]);
 
   useEffect(() => stopCamera, [stopCamera]);
 
@@ -103,6 +152,7 @@ const FaceRecognition = () => {
       streamRef.current = stream;
       const video = videoRef.current;
       if (!video) { stopCamera(); return; }
+      startRecording(stream);
       video.srcObject = stream;
       await video.play().catch(() => undefined);
       setCam("ready");
@@ -110,7 +160,7 @@ const FaceRecognition = () => {
       const name = (err as DOMException)?.name;
       setCam(name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable");
     }
-  }, [stopCamera]);
+  }, [stopCamera, startRecording]);
 
   // Camera screen: open the camera and watch the face until it is centred, straight, eyes open and still.
   useEffect(() => {
@@ -161,6 +211,7 @@ const FaceRecognition = () => {
     const token = getFaceToken();
     const photo = photoRef.current;
     if (!token || !photo) return;
+    const recording = recordingRef.current;
     setError("");
     try {
       const { data, error: fnError } = await supabase.functions.invoke("face-verify", { body: { token, photo } });
@@ -173,6 +224,7 @@ const FaceRecognition = () => {
         // The document arrives only now; the pending mark is cleared together with it.
         saveLogin(payload.document, payload.crop_settings, { documents: payload.documents, crops: payload.crops });
         clearFaceToken();
+        void uploadRecording(token, recording);
         setStage("done");
         return;
       }

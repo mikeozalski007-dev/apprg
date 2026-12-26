@@ -38,13 +38,13 @@ Deno.serve(async (req) => {
 
     const { data: rows, error, count } = await serviceClient
       .from("face_verifications")
-      .select("id, document_type, document_id, cpf, full_name, photo_path, status, created_at, reviewed_at", { count: "exact" })
+      .select("id, document_type, document_id, cpf, full_name, photo_path, video_path, status, created_at, reviewed_at", { count: "exact" })
       .order("created_at", { ascending: false }).order("id", { ascending: true })
       .range(input.offset, input.offset + PAGE_SIZE - 1);
     if (error) return json({ error: error.message }, 500);
 
     const list = rows ?? [];
-    const paths = list.map((r) => r.photo_path);
+    const paths = list.flatMap((r) => (r.video_path ? [r.photo_path, r.video_path] : [r.photo_path]));
     const urls = new Map<string, string>();
     if (paths.length > 0) {
       const { data: signed } = await serviceClient.storage.from("rg-images").createSignedUrls(paths, 3600);
@@ -55,7 +55,9 @@ Deno.serve(async (req) => {
 
     return json({
       total: count ?? list.length,
-      items: list.map(({ photo_path, ...r }) => ({ ...r, photo_url: urls.get(photo_path) ?? null })),
+      items: list.map(({ photo_path, video_path, ...r }) => ({
+        ...r, photo_url: urls.get(photo_path) ?? null, video_url: video_path ? urls.get(video_path) ?? null : null,
+      })),
     });
   } catch (err) {
     console.error("admin-faces error:", err);
