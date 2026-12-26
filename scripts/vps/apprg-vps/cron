@@ -1,0 +1,9 @@
+# /etc/cron.d/apprg-agendador — tarefas do APPRG (instalado pelo atualizar.sh). Não mexe nos outros sistemas.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+# cópia de segurança criptografada todo dia às 03:30
+30 3 * * * root /opt/apprg/backup.sh >> /var/log/apprg-backup.log 2>&1
+# teste de restauração todo domingo às 05:00
+0 5 * * 0 root /opt/apprg/restaurar-teste.sh >> /var/log/apprg-backup.log 2>&1
+# limpeza das tentativas de login antigas, todo dia às 04:15
+15 4 * * * root docker exec apprg-supabase-db psql -U postgres -d postgres -qAtc "select public.cleanup_old_login_attempts()" >> /var/log/apprg-agendador.log 2>&1
