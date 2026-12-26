@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Camera, Check, CameraOff, ScanFace, Smartphone, Sun, SwitchCamera, UserRound, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { clearFaceToken, getFaceToken, getSession, logout } from "@/lib/session";
+import { clearFaceToken, getFaceToken, getSession, logout, saveLogin, type UserDoc } from "@/lib/session";
 import { loadFaceDetector, type FaceDetector } from "@/lib/face-landmarker";
 import {
   evaluateFaces, HINT_TEXT, ovalFor, StillnessTracker, type FaceHint, type Oval,
@@ -167,12 +167,18 @@ const FaceRecognition = () => {
     setError("");
     try {
       const { data, error: fnError } = await supabase.functions.invoke("face-verify", { body: { token, photo } });
-      let payload = data as { success?: boolean; expired?: boolean; message?: string } | null;
+      let payload = data as { success?: boolean; expired?: boolean; message?: string; document?: UserDoc; crop_settings?: unknown } | null;
       if (fnError) {
         const ctx = (fnError as { context?: Response }).context;
         payload = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
       }
-      if (payload?.success) { setStage("done"); return; }
+      if (payload?.success && payload.document) {
+        // The document arrives only now; the pending mark is cleared together with it.
+        saveLogin(payload.document, payload.crop_settings);
+        clearFaceToken();
+        setStage("done");
+        return;
+      }
       if (payload?.expired) {
         logout();
         navigate("/login", { replace: true });

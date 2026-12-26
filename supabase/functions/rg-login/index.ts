@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { signFaceToken } from "../_shared/face-token.ts";
+import { CROP_COLUMNS, fullDocument, pendingDocument } from "../_shared/document-payload.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -84,7 +85,7 @@ serve(async (req) => {
     const [cropRes, faceRes] = await Promise.all([
       supabase
         .from("crop_settings")
-        .select("front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height")
+        .select(CROP_COLUMNS)
         .eq("name", cropName)
         .maybeSingle(),
       supabase
@@ -115,23 +116,9 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        document: {
-          id: doc.id,
-          cpf: doc.cpf,
-          full_name: doc.full_name,
-          front_image_url: doc.front_image_url,
-          back_image_url: doc.back_image_url,
-          qr_code_image_url: doc.qr_code_image_url,
-          original_pdf_url: doc.original_pdf_url,
-          photo_url: doc.photo_url ?? null,
-          birth_date: doc.birth_date ?? null,
-          mother_name: doc.mother_name ?? null,
-          birthplace: doc.birthplace ?? null,
-          expires_at: doc.expires_at,
-          updated_at: doc.updated_at,
-          document_type: docType,
-        },
-        crop_settings: cropSettings || null,
+        // Until the face is confirmed only the basics leave the server; face-verify releases the rest.
+        document: faceRequired ? pendingDocument(doc, docType) : fullDocument(doc, docType),
+        crop_settings: faceRequired ? null : (cropSettings || null),
         face_required: faceRequired,
         face_token: faceToken,
       }),

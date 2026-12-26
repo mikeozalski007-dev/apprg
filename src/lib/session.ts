@@ -48,6 +48,19 @@ export function getSession(): UserDoc | null {
   }
 }
 
+/** Saves what the server released after sign-in (or after the face was confirmed). */
+export function saveLogin(doc: UserDoc, cropSettings: unknown) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(doc));
+  if (cropSettings) localStorage.setItem("rg_crop_settings", JSON.stringify(cropSettings));
+  else localStorage.removeItem("rg_crop_settings");
+  // The pages are cut from the PDF on the device only when the images did not come ready.
+  if (doc.original_pdf_url && (!doc.front_image_url || !doc.back_image_url || !doc.qr_code_image_url)) {
+    localStorage.setItem("rg_needs_processing", "true");
+  } else {
+    localStorage.removeItem("rg_needs_processing");
+  }
+}
+
 export function isExpired(doc: UserDoc): boolean {
   return new Date(doc.expires_at).getTime() <= Date.now();
 }

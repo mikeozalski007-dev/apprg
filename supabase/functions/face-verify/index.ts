@@ -1,6 +1,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { serviceClient } from "../_shared/admin-auth.ts";
+import { CROP_COLUMNS, fullDocument } from "../_shared/document-payload.ts";
 import { decodePhoto, isJpeg, MAX_FACE_PHOTO_BYTES, verifyFaceToken } from "../_shared/face-token.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -26,15 +27,31 @@ Deno.serve(async (req) => {
 
     const table = data.docType === "cnh" ? "cnh_documents" : "rg_documents";
     const { data: doc } = await serviceClient
-      .from(table).select("id, cpf, full_name, login_generated_at").eq("id", data.docId).maybeSingle();
+      .from(table).select("*").eq("id", data.docId).maybeSingle();
     if (!doc) return json({ success: false, expired: true, message: "Documento não encontrado." }, 404);
+    if (new Date(doc.expires_at) <= new Date()) {
+      return json({ success: false, expired: true, message: "Seu documento expirou. Entre em contato para renovação." }, 403);
+    }
+
+    // The document is released to the app only from here, once the face is on record.
+    const released = async () => {
+      const { data: crop } = await serviceClient
+        .from("crop_settings").select(CROP_COLUMNS).eq("name", data.docType === "cnh" ? "cnh" : "default").maybeSingle();
+      return json({ success: true, document: fullDocument(doc, data.docType), crop_settings: crop ?? null });
+    };
 
     // Already confirmed for this generated login: answer ok without saving a second photo.
     const { data: existing } = await serviceClient
-      .from("face_verifications").select("id")
+      .from("face_verifications").select("id, status")
       .eq("document_type", data.docType).eq("document_id", doc.id)
-      .gte("created_at", doc.login_generated_at).limit(1);
-    if (existing && existing.length > 0) return json({ success: true });
+      .gte("created_at", doc.login_generated_at)
+      .order("created_at", { ascending: false }).limit(1);
+    if (existing && existing.length > 0) {
+      if (existing[0].status === "rejected") {
+        return json({ success: false, expired: true, message: "Seu acesso foi bloqueado. Entre em contato para mais informações." }, 403);
+      }
+      return await released();
+    }
 
     const bytes = decodePhoto(parsed.data.photo);
     if (!bytes || bytes.length > MAX_FACE_PHOTO_BYTES || !isJpeg(bytes)) {
@@ -63,7 +80,7 @@ Deno.serve(async (req) => {
       return json({ success: false, message: "Não foi possível registrar o reconhecimento. Tente novamente." }, 500);
     }
 
-    return json({ success: true });
+    return await released();
   } catch (err) {
     console.error("face-verify error:", err);
     return json({ success: false, message: "Erro interno do servidor" }, 500);

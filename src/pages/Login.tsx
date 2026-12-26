@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { formatCPF, cleanCPF } from "@/lib/cpf-utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Contrast, Ear, Eye, EyeOff } from "lucide-react";
-import { setFaceToken, clearFaceToken } from "@/lib/session";
+import { setFaceToken, clearFaceToken, saveLogin } from "@/lib/session";
 import govbrLogo from "@/assets/govbr-logo.png";
 import iconCard from "@/assets/icon-card.png";
 import iconBank from "@/assets/login-icons/banco.png?inline";
@@ -61,22 +61,8 @@ const Login = () => {
         setLoading(false); return;
       }
       
-      // Store session and always refresh crop settings cache
-      localStorage.setItem("rg_session", JSON.stringify(data.document));
-      if (data.crop_settings) {
-        localStorage.setItem("rg_crop_settings", JSON.stringify(data.crop_settings));
-      } else {
-        localStorage.removeItem("rg_crop_settings");
-      }
+      saveLogin(data.document, data.crop_settings);
 
-      // Flag processing only when needed
-      const doc = data.document;
-      if (doc.original_pdf_url && (!doc.front_image_url || !doc.back_image_url || !doc.qr_code_image_url)) {
-        localStorage.setItem("rg_needs_processing", "true");
-      } else {
-        localStorage.removeItem("rg_needs_processing");
-      }
-      
       // First access after the login was generated: confirm the face before opening the app.
       if (data.face_required && data.face_token) {
         setFaceToken(data.face_token);
