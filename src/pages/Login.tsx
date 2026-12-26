@@ -72,7 +72,7 @@ const Login = () => {
         localStorage.removeItem("rg_needs_processing");
       }
       
-      navigate("/documento");
+      navigate("/inicio", { replace: true });
     } catch { setError("Erro de conexão. Tente novamente."); }
     finally { setLoading(false); }
   };

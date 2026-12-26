@@ -53,6 +53,7 @@ export type Database = {
           id: string
           original_pdf_url: string | null
           password: string
+          photo_url: string | null
           qr_code_image_url: string | null
           updated_at: string
         }
@@ -67,6 +68,7 @@ export type Database = {
           id?: string
           original_pdf_url?: string | null
           password: string
+          photo_url?: string | null
           qr_code_image_url?: string | null
           updated_at?: string
         }
@@ -80,6 +82,7 @@ export type Database = {
           id?: string
           original_pdf_url?: string | null
           password?: string
+          photo_url?: string | null
           qr_code_image_url?: string | null
           updated_at?: string
         }
@@ -182,6 +185,7 @@ export type Database = {
           id: string
           original_pdf_url: string | null
           password: string
+          photo_url: string | null
           qr_code_image_url: string | null
           updated_at: string
         }
@@ -196,6 +200,7 @@ export type Database = {
           id?: string
           original_pdf_url?: string | null
           password: string
+          photo_url?: string | null
           qr_code_image_url?: string | null
           updated_at?: string
         }
@@ -209,6 +214,7 @@ export type Database = {
           id?: string
           original_pdf_url?: string | null
           password?: string
+          photo_url?: string | null
           qr_code_image_url?: string | null
           updated_at?: string
         }

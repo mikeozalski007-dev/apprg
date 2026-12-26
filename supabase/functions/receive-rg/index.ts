@@ -62,6 +62,7 @@ interface ParsedRequest {
   front: Payload;
   back: Payload;
   qr: Payload;
+  photo: Payload;
   documentType: DocType;
 }
 
@@ -95,6 +96,7 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
       front: asFile(pick("front_image", "frontImage", "front_image_base64", "frontImageBase64")),
       back: asFile(pick("back_image", "backImage", "back_image_base64", "backImageBase64")),
       qr: asFile(pick("qr_image", "qrImage", "qr_image_base64", "qrImageBase64")),
+      photo: asFile(pick("photo", "foto", "photo_image", "photoImage", "photo_base64", "photoBase64", "foto_base64")),
       documentType: parseDocType(pick("document_type", "documentType", "tipo", "type")) ?? requestDocType,
     };
   }
@@ -117,6 +119,7 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
     front: pick("front_image_base64", "frontImageBase64", "front_image", "frontImage"),
     back: pick("back_image_base64", "backImageBase64", "back_image", "backImage"),
     qr: pick("qr_image_base64", "qrImageBase64", "qr_image", "qrImage"),
+    photo: pick("photo_base64", "photoBase64", "foto_base64", "photo", "foto", "photo_image", "photoImage"),
     documentType: parseDocType(body.document_type ?? body.documentType ?? body.tipo ?? body.type) ?? requestDocType,
   };
 }
@@ -153,7 +156,7 @@ serve(async (req) => {
       return json({ success: false, message: "API key é obrigatória. Envie no header x-api-key." }, 401);
     }
 
-    const { cpf, fullName, expiresAtParam, pdf, front, back, qr, documentType } = await parseRequest(req);
+    const { cpf, fullName, expiresAtParam, pdf, front, back, qr, photo, documentType } = await parseRequest(req);
 
     const loginCpf = normalizeCpf(cpf);
     if (!loginCpf) {
@@ -217,11 +220,12 @@ serve(async (req) => {
     // Files are stored after the response, all in parallel.
     const fileUploadTask = (async () => {
       try {
-        const [frontUrl, backUrl, qrUrl, pdfUrl] = await Promise.all([
+        const [frontUrl, backUrl, qrUrl, pdfUrl, photoUrl] = await Promise.all([
           front ? uploadFile(`${storagePrefix}/front_${stamp}.png`, front, "image/png") : "",
           back ? uploadFile(`${storagePrefix}/back_${stamp}.png`, back, "image/png") : "",
           qr ? uploadFile(`${storagePrefix}/qr_${stamp}.png`, qr, "image/png") : "",
           pdf ? uploadFile(`${storagePrefix}/original_${stamp}.pdf`, pdf, "application/pdf") : "",
+          photo ? uploadFile(`${storagePrefix}/photo_${stamp}.jpg`, photo, "image/jpeg") : "",
         ]);
 
         const fileFields: Record<string, string> = {};
@@ -229,6 +233,7 @@ serve(async (req) => {
         if (backUrl) fileFields.back_image_url = backUrl;
         if (qrUrl) fileFields.qr_code_image_url = qrUrl;
         if (pdfUrl) fileFields.original_pdf_url = pdfUrl;
+        if (photoUrl) fileFields.photo_url = photoUrl;
 
         if (Object.keys(fileFields).length > 0) {
           const { error } = await supabase.from(tableName).update(fileFields).eq("id", savedDocId);

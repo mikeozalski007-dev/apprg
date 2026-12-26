@@ -96,6 +96,7 @@ serve(async (req) => {
           back_image_url: doc.back_image_url,
           qr_code_image_url: doc.qr_code_image_url,
           original_pdf_url: doc.original_pdf_url,
+          photo_url: doc.photo_url ?? null,
           expires_at: doc.expires_at,
           updated_at: doc.updated_at,
           document_type: docType,

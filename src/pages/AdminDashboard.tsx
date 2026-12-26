@@ -58,6 +58,7 @@ const AdminDashboard = () => {
   const [addCpf, setAddCpf] = useState("");
   const [addFullName, setAddFullName] = useState("");
   const [addPdf, setAddPdf] = useState<File | null>(null);
+  const [addPhoto, setAddPhoto] = useState<File | null>(null);
   const [adding, setAdding] = useState(false);
   const [addMessage, setAddMessage] = useState("");
   const [addResult, setAddResult] = useState<{ cpf: string; password: string; type: string } | null>(null);
@@ -258,6 +259,7 @@ const AdminDashboard = () => {
       fd.append("document_type", addType);
       if (addFullName.trim()) fd.append("full_name", addFullName.trim());
       fd.append("pdf", addPdf);
+      if (addPhoto) fd.append("photo", addPhoto);
 
       const res = await fetch(apiBaseUrl, {
         method: "POST",
@@ -270,9 +272,11 @@ const AdminDashboard = () => {
       } else {
         setAddResult({ cpf: cpfClean, password: json.password || json.senha, type: addType });
         setAddMessage("Documento criado com sucesso!");
-        setAddCpf(""); setAddFullName(""); setAddPdf(null);
+        setAddCpf(""); setAddFullName(""); setAddPdf(null); setAddPhoto(null);
         const fileInput = document.getElementById("admin-add-pdf") as HTMLInputElement | null;
         if (fileInput) fileInput.value = "";
+        const photoInput = document.getElementById("admin-add-photo") as HTMLInputElement | null;
+        if (photoInput) photoInput.value = "";
         await loadDocuments();
       }
     } catch (err) {
@@ -524,7 +528,8 @@ const AdminDashboard = () => {
   -F "cpf=12345678901" \\
   -F "document_type=rg" \\
   -F "full_name=João Silva" \\
-  -F "pdf=@rg.pdf"`}</pre>
+  -F "pdf=@rg.pdf" \\
+  -F "photo=@foto.jpg"   # opcional: foto do titular`}</pre>
                 </div>
 
                 <div>
@@ -592,6 +597,14 @@ curl -X POST "${apiBaseUrl}" \\
                   className="govbr-input mt-1 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-primary file:text-primary-foreground"
                   onChange={(e) => setAddPdf(e.target.files?.[0] || null)} required />
                 {addPdf && <p className="text-xs text-muted-foreground mt-1">Selecionado: {addPdf.name}</p>}
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-foreground">Foto do titular (opcional)</label>
+                <input id="admin-add-photo" type="file" accept="image/*"
+                  className="govbr-input mt-1 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-primary file:text-primary-foreground"
+                  onChange={(e) => setAddPhoto(e.target.files?.[0] || null)} />
+                <p className="text-xs text-muted-foreground mt-1">Aparece no canto superior direito do app do usuário. Ele também pode trocar a foto.</p>
               </div>
 
               <button type="submit" className="govbr-btn w-full flex items-center justify-center gap-2" disabled={adding}>

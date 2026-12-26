@@ -8,6 +8,10 @@ import Login from "./pages/Login";
 import DocumentViewer from "./pages/DocumentViewer";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
+import Home from "./pages/Home";
+import Wallet from "./pages/Wallet";
+import Dados from "./pages/Dados";
+import MenuPage from "./pages/MenuPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -21,6 +25,10 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Splash />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/inicio" element={<Home />} />
+          <Route path="/carteira" element={<Wallet />} />
+          <Route path="/dados" element={<Dados />} />
+          <Route path="/menu" element={<MenuPage />} />
           <Route path="/documento" element={<DocumentViewer />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />

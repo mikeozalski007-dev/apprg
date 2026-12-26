@@ -11,7 +11,7 @@ const Splash = () => {
       try {
         const doc = JSON.parse(session);
         if (new Date(doc.expires_at) > new Date()) {
-          navigate("/documento");
+          navigate("/inicio", { replace: true });
           return;
         }
       } catch {
@@ -27,7 +27,7 @@ const Splash = () => {
         <img
           src={splashHero}
           alt="gov.br"
-          className="w-full h-full object-cover object-top"
+          className="w-full h-full object-cover object-center"
           loading="eager"
           decoding="sync"
           style={{ display: 'block' }}

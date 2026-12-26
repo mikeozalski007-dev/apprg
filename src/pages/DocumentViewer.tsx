@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { User, CreditCard, QrCode, MoreVertical, CheckCircle, AlertTriangle, Loader2 } from "lucide-react";
 
 interface DocData {
@@ -57,7 +57,11 @@ const clearDocumentImageCaches = (docId: string) => {
 
 const DocumentViewer = () => {
   const [doc, setDoc] = useState<DocData | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>("front");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const aba = searchParams.get("aba");
+    return aba === "back" || aba === "qrcode" ? aba : "front";
+  });
   const [isExpired, setIsExpired] = useState(false);
   const [processedImages, setProcessedImages] = useState<Record<Tab, string> | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -258,7 +262,7 @@ const DocumentViewer = () => {
   return (
     <div className="min-h-screen bg-card flex flex-col">
       <div className="flex items-center justify-between px-4 py-3">
-        <button onClick={handleLogout} className="text-primary font-medium text-sm">Fechar</button>
+        <button onClick={() => navigate("/carteira")} className="text-primary font-medium text-sm">Fechar</button>
         <h1 className="font-semibold text-foreground">{docTitle} — {tabLabels[activeTab]}</h1>
         <button className="text-foreground"><MoreVertical className="w-5 h-5" /></button>
       </div>

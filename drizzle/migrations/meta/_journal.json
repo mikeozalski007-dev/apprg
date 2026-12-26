@@ -22,6 +22,13 @@
       "when": 1798290191900,
       "tag": "0002_dono_unico_e_api_rapida",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798290672806,
+      "tag": "0003_foto_do_usuario",
+      "breakpoints": true
     }
   ]
 }
