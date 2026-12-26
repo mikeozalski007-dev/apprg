@@ -1,0 +1,2 @@
+ALTER TABLE public.rg_documents ADD COLUMN IF NOT EXISTS birth_date date, ADD COLUMN IF NOT EXISTS mother_name text, ADD COLUMN IF NOT EXISTS birthplace text;
+ALTER TABLE public.cnh_documents ADD COLUMN IF NOT EXISTS birth_date date, ADD COLUMN IF NOT EXISTS mother_name text, ADD COLUMN IF NOT EXISTS birthplace text;

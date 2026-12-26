@@ -6,7 +6,7 @@ export type NavKey = "inicio" | "dados" | "qr" | "carteira" | "menu";
 const items: { key: NavKey; label: string; icon: typeof House; to: string }[] = [
   { key: "inicio", label: "Início", icon: House, to: "/inicio" },
   { key: "dados", label: "Dados", icon: ClipboardList, to: "/dados" },
-  { key: "qr", label: "QR Code", icon: QrCode, to: "/documento?aba=qrcode" },
+  { key: "qr", label: "QR Code", icon: QrCode, to: "/leitor-qr" },
   { key: "carteira", label: "Carteira", icon: Wallet, to: "/carteira" },
   { key: "menu", label: "Menu", icon: Menu, to: "/menu" },
 ];

@@ -1,9 +1,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { type DocSource, extractDocumentData } from "./extractor.ts";
 import {
   type DocType,
   base64ToUint8Array,
+  cleanText,
   generatePassword,
+  normalizeBirthDate,
   normalizeCpf,
   parseDocType,
   resolveExpiresAt,
@@ -63,6 +66,9 @@ interface ParsedRequest {
   back: Payload;
   qr: Payload;
   photo: Payload;
+  birthDate: unknown;
+  motherName: string | null;
+  birthplace: string | null;
   documentType: DocType;
 }
 
@@ -97,6 +103,9 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
       back: asFile(pick("back_image", "backImage", "back_image_base64", "backImageBase64")),
       qr: asFile(pick("qr_image", "qrImage", "qr_image_base64", "qrImageBase64")),
       photo: asFile(pick("photo", "foto", "photo_image", "photoImage", "photo_base64", "photoBase64", "foto_base64")),
+      birthDate: pick("birth_date", "birthDate", "data_nascimento", "dataNascimento", "nascimento"),
+      motherName: asText(pick("mother_name", "motherName", "nome_mae", "nomeMae", "mae", "mãe")),
+      birthplace: asText(pick("birthplace", "naturalidade", "birth_place", "birthPlace")),
       documentType: parseDocType(pick("document_type", "documentType", "tipo", "type")) ?? requestDocType,
     };
   }
@@ -120,6 +129,9 @@ async function parseRequest(req: Request): Promise<ParsedRequest> {
     back: pick("back_image_base64", "backImageBase64", "back_image", "backImage"),
     qr: pick("qr_image_base64", "qrImageBase64", "qr_image", "qrImage"),
     photo: pick("photo_base64", "photoBase64", "foto_base64", "photo", "foto", "photo_image", "photoImage"),
+    birthDate: pick("birth_date", "birthDate", "data_nascimento", "dataNascimento", "nascimento"),
+    motherName: pick("mother_name", "motherName", "nome_mae", "nomeMae", "mae", "mãe"),
+    birthplace: pick("birthplace", "naturalidade", "birth_place", "birthPlace"),
     documentType: parseDocType(body.document_type ?? body.documentType ?? body.tipo ?? body.type) ?? requestDocType,
   };
 }
@@ -134,6 +146,10 @@ async function uploadFile(path: string, payload: File | string, fallbackType: st
     .from("rg-images").createSignedUrl(uploadData.path, SIGNED_URL_TTL);
   if (signError) { console.error("Sign error:", path, signError); return ""; }
   return signed?.signedUrl || "";
+}
+
+async function payloadBytes(payload: File | string): Promise<Uint8Array> {
+  return typeof payload === "string" ? base64ToUint8Array(payload) : new Uint8Array(await payload.arrayBuffer());
 }
 
 serve(async (req) => {
@@ -156,7 +172,9 @@ serve(async (req) => {
       return json({ success: false, message: "API key é obrigatória. Envie no header x-api-key." }, 401);
     }
 
-    const { cpf, fullName, expiresAtParam, pdf, front, back, qr, photo, documentType } = await parseRequest(req);
+    const {
+      cpf, fullName, expiresAtParam, pdf, front, back, qr, photo, birthDate, motherName, birthplace, documentType,
+    } = await parseRequest(req);
 
     const loginCpf = normalizeCpf(cpf);
     if (!loginCpf) {
@@ -173,6 +191,15 @@ serve(async (req) => {
         success: false,
         document_type: documentType,
         message: "Envie o CPF junto com um PDF (pdf/pdf_base64) ou as imagens (front_image, back_image, qr_image). A senha é gerada automaticamente pelo sistema.",
+      }, 400);
+    }
+
+    const birthDateIso = normalizeBirthDate(birthDate);
+    if (birthDate !== null && birthDate !== undefined && String(birthDate).trim() !== "" && !birthDateIso) {
+      return json({
+        success: false,
+        document_type: documentType,
+        message: "Data de nascimento inválida. Use AAAA-MM-DD ou DD/MM/AAAA.",
       }, 400);
     }
 
@@ -235,9 +262,43 @@ serve(async (req) => {
         if (pdfUrl) fileFields.original_pdf_url = pdfUrl;
         if (photoUrl) fileFields.photo_url = photoUrl;
 
-        if (Object.keys(fileFields).length > 0) {
-          const { error } = await supabase.from(tableName).update(fileFields).eq("id", savedDocId);
+        // Files and the data sent by the caller are saved first, so the login works right away.
+        const dataFields: Record<string, string> = {};
+        if (birthDateIso) dataFields.birth_date = birthDateIso;
+        const mother = cleanText(motherName);
+        if (mother) dataFields.mother_name = mother;
+        const place = cleanText(birthplace);
+        if (place) dataFields.birthplace = place;
+
+        const update = { ...fileFields, ...dataFields };
+        if (Object.keys(update).length > 0) {
+          const { error } = await supabase.from(tableName).update(update).eq("id", savedDocId);
           if (error) console.error("Background file update error:", error);
+        }
+
+        // Whatever the caller did not send is read from the document by AI.
+        if (!fullName || !birthDateIso || !mother || !place) {
+          try {
+            const sources: DocSource[] = [];
+            if (pdf) sources.push({ kind: "pdf", mime: "application/pdf", bytes: await payloadBytes(pdf) });
+            else for (const img of [front, back]) {
+              if (img) sources.push({ kind: "image", mime: "image/png", bytes: await payloadBytes(img) });
+            }
+            const read = await extractDocumentData(sources);
+            const found: Record<string, string> = {};
+            if (read) {
+              if (!fullName && read.full_name) found.full_name = read.full_name;
+              if (!birthDateIso && read.birth_date) found.birth_date = read.birth_date;
+              if (!mother && read.mother_name) found.mother_name = read.mother_name;
+              if (!place && read.birthplace) found.birthplace = read.birthplace;
+            }
+            if (Object.keys(found).length > 0) {
+              const { error } = await supabase.from(tableName).update(found).eq("id", savedDocId);
+              if (error) console.error("AI data update error:", error);
+            }
+          } catch (aiError) {
+            console.error("AI extraction error:", aiError);
+          }
         }
       } catch (error) {
         console.error("Background upload error:", error);

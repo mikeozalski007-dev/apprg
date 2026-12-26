@@ -45,12 +45,15 @@ export type Database = {
       cnh_documents: {
         Row: {
           back_image_url: string | null
+          birth_date: string | null
+          birthplace: string | null
           cpf: string
           created_at: string
           expires_at: string
           front_image_url: string | null
           full_name: string | null
           id: string
+          mother_name: string | null
           original_pdf_url: string | null
           password: string
           photo_url: string | null
@@ -60,12 +63,15 @@ export type Database = {
         ComputedFields: never
         Insert: {
           back_image_url?: string | null
+          birth_date?: string | null
+          birthplace?: string | null
           cpf: string
           created_at?: string
           expires_at: string
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          mother_name?: string | null
           original_pdf_url?: string | null
           password: string
           photo_url?: string | null
@@ -74,12 +80,15 @@ export type Database = {
         }
         Update: {
           back_image_url?: string | null
+          birth_date?: string | null
+          birthplace?: string | null
           cpf?: string
           created_at?: string
           expires_at?: string
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          mother_name?: string | null
           original_pdf_url?: string | null
           password?: string
           photo_url?: string | null
@@ -177,12 +186,15 @@ export type Database = {
       rg_documents: {
         Row: {
           back_image_url: string | null
+          birth_date: string | null
+          birthplace: string | null
           cpf: string
           created_at: string
           expires_at: string
           front_image_url: string | null
           full_name: string | null
           id: string
+          mother_name: string | null
           original_pdf_url: string | null
           password: string
           photo_url: string | null
@@ -192,12 +204,15 @@ export type Database = {
         ComputedFields: never
         Insert: {
           back_image_url?: string | null
+          birth_date?: string | null
+          birthplace?: string | null
           cpf: string
           created_at?: string
           expires_at: string
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          mother_name?: string | null
           original_pdf_url?: string | null
           password: string
           photo_url?: string | null
@@ -206,12 +221,15 @@ export type Database = {
         }
         Update: {
           back_image_url?: string | null
+          birth_date?: string | null
+          birthplace?: string | null
           cpf?: string
           created_at?: string
           expires_at?: string
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          mother_name?: string | null
           original_pdf_url?: string | null
           password?: string
           photo_url?: string | null

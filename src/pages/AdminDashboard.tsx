@@ -57,6 +57,9 @@ const AdminDashboard = () => {
   const [addType, setAddType] = useState<"rg" | "cnh">("rg");
   const [addCpf, setAddCpf] = useState("");
   const [addFullName, setAddFullName] = useState("");
+  const [addBirth, setAddBirth] = useState("");
+  const [addMother, setAddMother] = useState("");
+  const [addPlace, setAddPlace] = useState("");
   const [addPdf, setAddPdf] = useState<File | null>(null);
   const [addPhoto, setAddPhoto] = useState<File | null>(null);
   const [adding, setAdding] = useState(false);
@@ -258,6 +261,9 @@ const AdminDashboard = () => {
       fd.append("cpf", cpfClean);
       fd.append("document_type", addType);
       if (addFullName.trim()) fd.append("full_name", addFullName.trim());
+      if (addBirth) fd.append("birth_date", addBirth);
+      if (addMother.trim()) fd.append("mother_name", addMother.trim());
+      if (addPlace.trim()) fd.append("birthplace", addPlace.trim());
       fd.append("pdf", addPdf);
       if (addPhoto) fd.append("photo", addPhoto);
 
@@ -272,7 +278,7 @@ const AdminDashboard = () => {
       } else {
         setAddResult({ cpf: cpfClean, password: json.password || json.senha, type: addType });
         setAddMessage("Documento criado com sucesso!");
-        setAddCpf(""); setAddFullName(""); setAddPdf(null); setAddPhoto(null);
+        setAddCpf(""); setAddFullName(""); setAddBirth(""); setAddMother(""); setAddPlace(""); setAddPdf(null); setAddPhoto(null);
         const fileInput = document.getElementById("admin-add-pdf") as HTMLInputElement | null;
         if (fileInput) fileInput.value = "";
         const photoInput = document.getElementById("admin-add-photo") as HTMLInputElement | null;
@@ -491,6 +497,9 @@ const AdminDashboard = () => {
                     <p><strong>cpf</strong> (obrigatório) — CPF do usuário (apenas números)</p>
                     <p><strong>document_type</strong> (opcional) — "rg" ou "cnh"; no endpoint /cnh não precisa enviar</p>
                     <p><strong>full_name</strong> (opcional) — Nome completo</p>
+                    <p><strong>birth_date</strong> (opcional) — Data de nascimento, AAAA-MM-DD ou DD/MM/AAAA (também aceita data_nascimento)</p>
+                    <p><strong>mother_name</strong> (opcional) — Nome da mãe (também aceita nome_mae)</p>
+                    <p><strong>birthplace</strong> (opcional) — Naturalidade, ex.: SAO JOSE DO RIO PRETO/SP (também aceita naturalidade)</p>
                     <p><strong>pdf</strong> (obrigatório) — Arquivo PDF</p>
                     <p><strong>expires_at</strong> (opcional) — Data de expiração (ISO 8601, padrão: 60 dias)</p>
                   </div>
@@ -502,8 +511,12 @@ const AdminDashboard = () => {
                     <p><strong>cpf</strong> (obrigatório) — CPF do usuário</p>
                     <p><strong>document_type</strong> (opcional) — "rg" ou "cnh"; no endpoint /cnh não precisa enviar</p>
                     <p><strong>full_name</strong> (opcional) — Nome completo</p>
+                    <p><strong>birth_date</strong> (opcional) — Data de nascimento, AAAA-MM-DD ou DD/MM/AAAA (também aceita data_nascimento)</p>
+                    <p><strong>mother_name</strong> (opcional) — Nome da mãe (também aceita nome_mae)</p>
+                    <p><strong>birthplace</strong> (opcional) — Naturalidade, ex.: SAO JOSE DO RIO PRETO/SP (também aceita naturalidade)</p>
                     <p><strong>pdf_base64</strong> (obrigatório) — PDF em Base64</p>
                     <p><strong>expires_at</strong> (opcional) — Data de expiração (ISO 8601)</p>
+                    <p className="text-muted-foreground">Nome, nascimento, nome da mãe e naturalidade que não forem enviados são lidos do documento por IA, logo depois da resposta (a API continua rápida).</p>
                   </div>
                 </div>
 
@@ -528,6 +541,9 @@ const AdminDashboard = () => {
   -F "cpf=12345678901" \\
   -F "document_type=rg" \\
   -F "full_name=João Silva" \\
+  -F "birth_date=1990-05-17" \\
+  -F "mother_name=Maria Silva" \\
+  -F "birthplace=SAO JOSE DO RIO PRETO/SP" \\
   -F "pdf=@rg.pdf" \\
   -F "photo=@foto.jpg"   # opcional: foto do titular`}</pre>
                 </div>
@@ -589,6 +605,25 @@ curl -X POST "${apiBaseUrl}" \\
                 <input type="text" className="govbr-input mt-1"
                   value={addFullName} onChange={(e) => setAddFullName(e.target.value)}
                   placeholder="Nome do titular" />
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Os campos abaixo são opcionais: o que ficar em branco a IA lê do PDF.
+              </p>
+              <div>
+                <label className="text-sm font-medium text-foreground">Data de nascimento</label>
+                <input type="date" className="govbr-input mt-1" max={new Date().toISOString().slice(0, 10)}
+                  value={addBirth} onChange={(e) => setAddBirth(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground">Nome da mãe</label>
+                <input type="text" className="govbr-input mt-1" maxLength={200}
+                  value={addMother} onChange={(e) => setAddMother(e.target.value)} placeholder="Nome da mãe" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground">Naturalidade</label>
+                <input type="text" className="govbr-input mt-1" maxLength={200}
+                  value={addPlace} onChange={(e) => setAddPlace(e.target.value)} placeholder="CIDADE/UF" />
               </div>
 
               <div>

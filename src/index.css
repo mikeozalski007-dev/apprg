@@ -113,6 +113,19 @@
     @apply bg-primary text-primary-foreground rounded-full py-3 px-8 font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98];
   }
 
+  /* Input of the gov.br sign-in page: turns yellow with a blue glow while typing. */
+  .govbr-sso-input {
+    @apply w-full h-[42px] rounded border border-[#8a8a8a] bg-white px-3 text-[15px] text-[#222] outline-none transition-colors;
+  }
+  .govbr-sso-input::placeholder {
+    @apply italic text-[#9a9a9a] text-[14px];
+  }
+  .govbr-sso-input:focus {
+    background-color: #faf3a8;
+    border-color: #1351b4;
+    box-shadow: 0 0 0 3px rgba(79, 160, 235, 0.55);
+  }
+
   .govbr-input {
     @apply w-full border border-border rounded-lg px-4 py-3 text-base bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring;
   }

@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import splashHero from "@/assets/splash-hero.png";
+import splashHero from "@/assets/splash-hero.webp?inline";
 
 const Splash = () => {
   const navigate = useNavigate();

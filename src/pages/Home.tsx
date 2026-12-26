@@ -4,9 +4,8 @@ import {
   Baby, Bell, CalendarDays, ChevronRight, ClipboardList, Eye, FileDown, FileSearch, FileSignature,
   Handshake, Lock, Mail, QrCode, Search, ShieldCheck, SquareUser, Wallet, UserCog,
 } from "lucide-react";
-import { toast } from "sonner";
 import govbrLogo from "@/assets/govbr-logo.png";
-import bannerPeople from "@/assets/banner-people.png";
+import bannerPeople from "@/assets/banner-people.webp";
 import BottomNav from "@/components/BottomNav";
 import UserAvatar from "@/components/UserAvatar";
 import { useUserSession } from "@/hooks/use-user-session";
@@ -24,7 +23,7 @@ const SERVICES: Service[] = [
   { label: "Agenda gov.br", icon: CalendarDays },
   { label: "Consultar serviços solicitados", icon: FileSearch },
   { label: "Baixar certidões", icon: FileDown },
-  { label: "Login sem senha (QR code)", icon: QrCode, to: "/documento?aba=qrcode" },
+  { label: "Login sem senha (QR code)", icon: QrCode, to: "/leitor-qr" },
   { label: "Prova de vida", icon: SquareUser },
 ];
 
@@ -48,23 +47,27 @@ const Home = () => {
   if (!doc) return null;
   const name = firstName(doc.full_name);
 
-  const open = (s: Service) => {
-    if (s.to) navigate(s.to);
-    else toast.info("Este serviço não está disponível no momento.");
-  };
-
-  const renderRow = (s: Service) => (
-    <li key={s.label} className="border-b border-border last:border-b-0">
-      <button type="button" onClick={() => open(s)} className="w-full flex items-center gap-4 py-4 text-left">
+  const renderRow = (s: Service) => {
+    const content = (
+      <>
         <s.icon className="w-6 h-6 text-[hsl(var(--govbr-blue-dark))] shrink-0" />
         <span className="flex-1 font-bold text-[15px] leading-tight text-[hsl(var(--govbr-blue-dark))]">{s.label}</span>
         {s.badge && (
           <span className="rounded-full bg-accent text-accent-foreground text-[11px] font-semibold px-3 py-1">{s.badge}</span>
         )}
         <ChevronRight className="w-5 h-5 text-primary shrink-0" />
-      </button>
-    </li>
-  );
+      </>
+    );
+    return (
+      <li key={s.label} className="border-b border-border last:border-b-0">
+        {s.to ? (
+          <button type="button" onClick={() => navigate(s.to!)} className="w-full flex items-center gap-4 py-4 text-left">{content}</button>
+        ) : (
+          <div className="w-full flex items-center gap-4 py-4 cursor-default select-none">{content}</div>
+        )}
+      </li>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-muted/60">
@@ -72,11 +75,10 @@ const Home = () => {
         <header className="bg-card flex items-center justify-between px-4 py-3">
           <img src={govbrLogo} alt="gov.br" className="h-8 object-contain" />
           <div className="flex items-center gap-4">
-            <button type="button" aria-label="Notificações" className="relative"
-              onClick={() => toast.info("Você não tem novas notificações.")}>
+            <span aria-label="Notificações" className="relative cursor-default">
               <Bell className="w-6 h-6 text-muted-foreground" fill="currentColor" />
               <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center">1</span>
-            </button>
+            </span>
             <UserAvatar doc={doc} />
           </div>
         </header>
@@ -95,10 +97,9 @@ const Home = () => {
               ))}
             </div>
           </div>
-          <button type="button" onClick={() => toast.info("Sua conta gov.br é nível Ouro.")}
-            className="absolute right-3 bottom-3 bg-card text-primary rounded-full px-4 py-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.12em] shadow">
+          <span className="absolute right-3 bottom-3 bg-card text-primary rounded-full px-4 py-2 flex items-center gap-2 text-[12px] font-bold tracking-[0.12em] shadow cursor-default select-none">
             <Eye className="w-4 h-4" /> VER NÍVEL
-          </button>
+          </span>
         </section>
 
         <div className="px-4 pt-5">

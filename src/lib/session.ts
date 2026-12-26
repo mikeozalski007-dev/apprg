@@ -9,6 +9,9 @@ export interface UserDoc {
   qr_code_image_url?: string | null;
   original_pdf_url?: string | null;
   photo_url?: string | null;
+  birth_date?: string | null;
+  mother_name?: string | null;
+  birthplace?: string | null;
   expires_at: string;
   updated_at: string;
   document_type?: "rg" | "cnh";
@@ -96,7 +99,7 @@ export async function saveLocalAvatar(doc: UserDoc, file: File): Promise<void> {
       el.onerror = () => reject(new Error("Não foi possível ler a imagem."));
       el.src = url;
     });
-    const size = 320;
+    const size = 640;
     const side = Math.min(img.naturalWidth, img.naturalHeight);
     const canvas = document.createElement("canvas");
     canvas.width = size;
@@ -107,9 +110,59 @@ export async function saveLocalAvatar(doc: UserDoc, file: File): Promise<void> {
       (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
       0, 0, size, size,
     );
-    localStorage.setItem(AVATAR_PREFIX + doc.cpf, canvas.toDataURL("image/jpeg", 0.85));
+    localStorage.setItem(AVATAR_PREFIX + doc.cpf, canvas.toDataURL("image/jpeg", 0.88));
     window.dispatchEvent(new Event(AVATAR_EVENT));
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// ---- Birth date and contact data ----
+
+/** "1988-05-17" -> "17/05/1988"; anything else -> "". */
+export function formatBirthDate(value: string | null | undefined): string {
+  const m = String(value ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+export interface ContactData {
+  phone: string;
+  email: string;
+  address: string;
+}
+
+const CONTACT_PREFIX = "rg_contact_";
+const EMPTY_CONTACT: ContactData = { phone: "", email: "", address: "" };
+
+/** Contact data the user typed on this device (phone, e-mail, address). */
+export function getContact(doc: Pick<UserDoc, "cpf">): ContactData {
+  try {
+    const raw = localStorage.getItem(CONTACT_PREFIX + doc.cpf);
+    if (!raw) return { ...EMPTY_CONTACT };
+    const parsed = JSON.parse(raw) as Partial<ContactData>;
+    return {
+      phone: String(parsed.phone ?? ""),
+      email: String(parsed.email ?? ""),
+      address: String(parsed.address ?? ""),
+    };
+  } catch {
+    return { ...EMPTY_CONTACT };
+  }
+}
+
+export function saveContact(doc: Pick<UserDoc, "cpf">, data: ContactData) {
+  localStorage.setItem(CONTACT_PREFIX + doc.cpf, JSON.stringify(data));
+}
+
+/** "17982228492" -> "(17) 98222-8492" while typing. */
+export function formatPhone(value: string): string {
+  const d = value.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+export function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
 }

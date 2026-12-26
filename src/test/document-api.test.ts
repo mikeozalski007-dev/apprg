@@ -21,3 +21,24 @@ describe("API de documentos", () => {
     expect(resolveExpiresAt("não é data", now)).toBeNull();
   });
 });
+
+import { cleanText, normalizeBirthDate } from "../../supabase/functions/receive-rg/helpers";
+
+describe("dados pessoais enviados pela API", () => {
+  it("aceita data de nascimento em ISO ou DD/MM/AAAA e devolve AAAA-MM-DD", () => {
+    expect(normalizeBirthDate("1988-05-17")).toBe("1988-05-17");
+    expect(normalizeBirthDate("17/05/1988")).toBe("1988-05-17");
+    expect(normalizeBirthDate("1988-05-17T00:00:00Z")).toBe("1988-05-17");
+  });
+  it("recusa datas impossíveis, futuras ou em outro formato", () => {
+    expect(normalizeBirthDate("31/02/2000")).toBeNull();
+    expect(normalizeBirthDate("2999-01-01")).toBeNull();
+    expect(normalizeBirthDate("ontem")).toBeNull();
+    expect(normalizeBirthDate("")).toBeNull();
+  });
+  it("limpa espaços do texto e ignora vazio", () => {
+    expect(cleanText("  Maria   Silva ")).toBe("Maria Silva");
+    expect(cleanText("   ")).toBeNull();
+    expect(cleanText(null)).toBeNull();
+  });
+});
