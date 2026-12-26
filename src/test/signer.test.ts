@@ -62,8 +62,11 @@ describe("stampSignature", () => {
   // the stamp loads the gov.br logo from its URL; serve it from disk in the test
   it("adds the stamp to the chosen page and keeps the page count", async () => {
     const fs = await import("node:fs");
-    const png = fs.readFileSync("src/assets/govbr-logo-stamp.png");
-    globalThis.fetch = (async () => new Response(png)) as typeof fetch;
+    // the stamp loads its logo and fonts from their URLs; serve them from disk in the test
+    globalThis.fetch = (async (url: string) => {
+      const path = String(url).split("?")[0].replace(/^\//, "").replace(/^@fs\//, "/");
+      return new Response(fs.readFileSync(path));
+    }) as typeof fetch;
     const src = await PDFDocument.create();
     src.addPage([595, 842]);
     const rotated = src.addPage([595, 842]);
@@ -74,6 +77,7 @@ describe("stampSignature", () => {
     const out2 = await stampSignature(out, { page: 1, cx: 0.5, cy: 0.5 }, "Pedro", new Date());
     const doc = await PDFDocument.load(out2);
     expect(doc.getPageCount()).toBe(2);
+    expect(out2.length).toBeGreaterThan(out.length);
     expect(out.length).toBeGreaterThan(bytes.length);
     expect(String(before)).not.toBe("");
   });

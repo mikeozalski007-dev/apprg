@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, MoreVertical, X, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, MoreVertical, Share2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { downloadBlob } from "@/lib/download";
 import govbrLogo from "@/assets/govbr-logo.png";
 import BottomNav from "@/components/BottomNav";
 
@@ -79,6 +80,56 @@ const DocumentViewer = () => {
   const [zoomed, setZoomed] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  // The original PDF is fetched in the background so the share sheet can open straight from the tap.
+  const pdfFile = useRef<{ url: string; file: Promise<File | null> } | null>(null);
+
+  const preparePdf = useCallback((d: DocData | null): Promise<File | null> => {
+    const url = d?.original_pdf_url;
+    if (!d || !url) return Promise.resolve(null);
+    if (pdfFile.current?.url === url) return pdfFile.current.file;
+    const name = d.document_type === "cnh" ? "CNH-Nautica.pdf" : "Carteira-de-Identidade.pdf";
+    const file = fetch(url)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+      .then((b) => new File([b], name, { type: "application/pdf" }))
+      .catch(() => { if (pdfFile.current?.url === url) pdfFile.current = null; return null; });
+    pdfFile.current = { url, file };
+    return file;
+  }, []);
+
+  useEffect(() => { void preparePdf(doc); }, [doc, preparePdf]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent) { if (e.key === "Escape") setMenuOpen(false); return; }
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [menuOpen]);
+
+  const shareDocument = async () => {
+    if (sharing) return;
+    setSharing(true);
+    setShareNote("");
+    try {
+      const file = await preparePdf(doc);
+      if (!file) { setShareNote("Documento original indisponível."); return; }
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: file.name }); setMenuOpen(false); return; }
+        catch (e) { if ((e as DOMException).name === "AbortError") return; }
+      }
+      downloadBlob(file, file.name);
+      setMenuOpen(false);
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const processPdfCrops = useCallback(async (pdfUrl: string, cropSettings: CropSettings, cacheKey: string) => {
     if (imageCache[cacheKey]) {
@@ -332,9 +383,23 @@ const DocumentViewer = () => {
             className={`p-1 ${index === slides.length - 1 ? "invisible" : ""}`}><ChevronRight className="w-[18px] h-[18px]" strokeWidth={2.6} /></button>
         </div>
 
-        <span aria-hidden className="w-[54px] h-[54px] rounded-[14px] bg-[#168821] text-white shadow-[0_2px_8px_rgba(0,0,0,0.3)] flex items-center justify-center cursor-default select-none">
-          <MoreVertical className="w-6 h-6" strokeWidth={2.6} />
-        </span>
+        <div ref={menuRef} className="relative">
+          {menuOpen && (
+            <div role="menu" className="absolute bottom-[64px] right-0 w-max rounded-[12px] bg-white py-2 shadow-[0_4px_18px_rgba(0,0,0,0.28)] animate-fade-in">
+              <button type="button" role="menuitem" onClick={() => void shareDocument()} disabled={sharing}
+                className="w-full flex items-center gap-3 px-4 py-3 text-left whitespace-nowrap text-[15px] font-semibold text-[#0c326f] active:bg-[#eef3fb] disabled:opacity-60">
+                {sharing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Share2 className="w-5 h-5" strokeWidth={2.4} />}
+                Compartilhar documento
+              </button>
+              {shareNote && <p role="status" className="px-4 pb-2 text-[12px] text-destructive">{shareNote}</p>}
+            </div>
+          )}
+          <button type="button" aria-label="Mais opções" aria-haspopup="menu" aria-expanded={menuOpen}
+            onClick={() => { setShareNote(""); setMenuOpen((o) => !o); }}
+            className="w-[54px] h-[54px] rounded-[14px] bg-[#168821] text-white shadow-[0_2px_8px_rgba(0,0,0,0.3)] flex items-center justify-center active:scale-95 transition-transform">
+            <MoreVertical className="w-6 h-6" strokeWidth={2.6} />
+          </button>
+        </div>
       </div>
 
       <div className="shrink-0 h-[72px]" aria-hidden />

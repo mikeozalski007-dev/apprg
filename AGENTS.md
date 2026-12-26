@@ -11,3 +11,4 @@
 - On screens 600px or wider the end-user routes run inside a phone-sized iframe (`DesktopPhone`, window name `govbr-phone`, scaled as a whole; `/admin` excluded) and the inner app mirrors its path to the outer address bar: the screens see a real phone viewport, so nothing stretches or crops. Fixed bars still use `inset-x-app`.
 - Text uses Raleway with lining numerals set on `body`, and form fields are 16px on iOS: old-style digits looked misaligned and smaller fields make Safari zoom the page.
 - Crop settings hold four regions per sheet, shown in this order: `front`, `back` (labelled "Meio"), `extra` (labelled "Verso", width 0 = absent) and `qr`; only the QR is left unrotated.
+- The signature stamp draws vector text with Source Sans 3 (subset fonts in `src/assets/fonts`, embedded through `@pdf-lib/fontkit`) on a 388-wide grid copied from the reference image: keeps signed PDFs sharp and identical to the gov.br stamp.

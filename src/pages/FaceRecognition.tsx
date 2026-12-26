@@ -33,7 +33,6 @@ const FaceRecognition = () => {
   const [stage, setStage] = useState<Stage>("tips");
   const [cam, setCam] = useState<CamState>("starting");
   const [hint, setHint] = useState<FaceHint>("no-face");
-  const [progress, setProgress] = useState(0);
   const [detectorState, setDetectorState] = useState<"loading" | "ready" | "failed">("loading");
   const [frozen, setFrozen] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -117,7 +116,6 @@ const FaceRecognition = () => {
   useEffect(() => {
     if (stage !== "camera") return;
     setHint("no-face");
-    setProgress(0);
     startCamera();
     return stopCamera;
   }, [stage, startCamera, stopCamera]);
@@ -150,7 +148,6 @@ const FaceRecognition = () => {
         });
         const p = tracker.update(check, now);
         setHint(check.hint);
-        setProgress(p);
         if (p >= 1) { stopped = true; cancelAnimationFrame(raf); capture(); }
       } catch (e) {
         console.error("Face detection error:", e);
@@ -254,7 +251,6 @@ const FaceRecognition = () => {
 
   const oval = ovalFor(size.w, size.h);
   const good = hint === "ok";
-  const ringLen = 1;
   const showManual = stage === "camera" && cam === "ready" && detectorState === "failed";
 
   return (
@@ -275,11 +271,6 @@ const FaceRecognition = () => {
             <rect width={size.w} height={size.h} fill="rgba(0,0,0,0.62)" mask="url(#face-hole)" />
             <ellipse cx={oval.cx} cy={oval.cy} rx={oval.rx} ry={oval.ry} fill="none"
               stroke={good ? "#2ecc71" : "#ffffff"} strokeWidth={4} style={{ transition: "stroke 0.2s" }} />
-            {good && (
-              <ellipse cx={oval.cx} cy={oval.cy} rx={oval.rx + 9} ry={oval.ry + 9} fill="none" stroke="#2ecc71" strokeWidth={5}
-                strokeLinecap="round" pathLength={ringLen} strokeDasharray={ringLen} strokeDashoffset={ringLen * (1 - progress)}
-                transform={`rotate(-90 ${oval.cx} ${oval.cy})`} />
-            )}
           </svg>
 
           <header className="absolute top-0 inset-x-0 flex items-center px-4 pt-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>

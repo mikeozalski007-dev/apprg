@@ -1,10 +1,13 @@
 // PDF side of the digital signer: turns the chosen file into a PDF and stamps the signature on it.
 // Everything runs on the device; the file is never uploaded.
 import {
-  PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix, type PDFFont,
+  PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix, setCharacterSpacing, type PDFFont,
 } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
 import JSZip from "jszip";
 import govbrLogoUrl from "@/assets/govbr-logo-stamp.png";
+import sansRegularUrl from "@/assets/fonts/SourceSans3-Regular.ttf";
+import sansBoldUrl from "@/assets/fonts/SourceSans3-Bold.ttf";
 import {
   STAMP_RATIO, STAMP_WIDTH_SHARE, extensionOf, formatSignDate, visibleToPdfPoint, type Placement,
 } from "@/lib/signer";
@@ -54,7 +57,7 @@ async function imageToPdf(file: File): Promise<PreparedFile> {
   const img = await decodeImage(file);
   const w = "naturalWidth" in img ? img.naturalWidth : img.width;
   const h = "naturalHeight" in img ? img.naturalHeight : img.height;
-  const maxSide = 3000;
+  const maxSide = 4500;
   const k = Math.min(1, maxSide / Math.max(w, h));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w * k));
@@ -63,7 +66,7 @@ async function imageToPdf(file: File): Promise<PreparedFile> {
   const isPng = extensionOf(file.name) === "png";
   if (!isPng) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, isPng ? "image/png" : "image/jpeg", 0.92));
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, isPng ? "image/png" : "image/jpeg", 0.96));
   if (!blob) throw new SignerFileError("Não foi possível ler esta imagem.");
   const data = new Uint8Array(await blob.arrayBuffer());
 
@@ -214,13 +217,26 @@ export async function prepareFile(file: File): Promise<PreparedFile> {
 
 // ---- Signature stamp ----
 
-const DESIGN_W = 310;
+// The stamp is drawn on a 388 x 104 grid copied from the reference signature: gov.br logo on the left,
+// then the title, the name in bold, the date and the check address in Source Sans (vector text, always sharp).
+const DESIGN_W = 388;
 const DESIGN_H = DESIGN_W / STAMP_RATIO;
+const TEXT_X = 127;
+const FONT_SIZE = 15.5;
+const TRACKING = 0.42; // extra space between letters of the regular lines, as in the reference
 
-let logoBytes: Promise<Uint8Array> | null = null;
-function loadLogo(): Promise<Uint8Array> {
-  logoBytes ??= fetch(govbrLogoUrl).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b));
-  return logoBytes;
+const assetBytes = new Map<string, Promise<Uint8Array>>();
+function loadBytes(url: string): Promise<Uint8Array> {
+  let p = assetBytes.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`asset ${url}: ${r.status}`);
+      return r.arrayBuffer();
+    }).then((b) => new Uint8Array(b));
+    p.catch(() => assetBytes.delete(url));
+    assetBytes.set(url, p);
+  }
+  return p;
 }
 
 export function stampLines(name: string, when: Date) {
@@ -232,18 +248,34 @@ export function stampLines(name: string, when: Date) {
   };
 }
 
+/** Keeps only the characters the embedded font has (accents are dropped when it lacks them). */
+function fontSafe(font: PDFFont, text: string): string {
+  const set = new Set(font.getCharacterSet());
+  let out = "";
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    if (set.has(cp)) { out += ch; continue; }
+    const base = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    out += [...base].every((c) => set.has(c.codePointAt(0)!)) ? base : "?";
+  }
+  return out;
+}
+
 /** Writes the "Documento assinado digitalmente" stamp on the chosen spot and returns the new PDF. */
 export async function stampSignature(
   pdfBytes: Uint8Array, placement: Placement, signerName: string, when: Date,
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(pdfBytes);
+  pdf.registerFontkit(fontkit);
   const pages = pdf.getPages();
   const page = pages[Math.min(Math.max(0, placement.page), pages.length - 1)];
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await pdf.embedPng(await loadLogo());
-  const cache = new Map<string, string>();
-  const lines = stampLines(printable(bold, signerName, cache), when);
+  const [regularBytes, boldBytes, logoPng] = await Promise.all([
+    loadBytes(sansRegularUrl), loadBytes(sansBoldUrl), loadBytes(govbrLogoUrl),
+  ]);
+  const regular = await pdf.embedFont(regularBytes, { subset: true });
+  const bold = await pdf.embedFont(boldBytes, { subset: true });
+  const logo = await pdf.embedPng(logoPng);
+  const lines = stampLines(fontSafe(bold, signerName), when);
 
   const crop = page.getCropBox();
   const rotation = page.getRotation().angle;
@@ -265,25 +297,31 @@ export async function stampSignature(
 
   page.pushOperators(pushGraphicsState(), concatTransformationMatrix(cos, sin, -sin, cos, ox, oy));
 
-  const logoH = 30;
-  const logoW = logoH * (logo.width / logo.height);
-  page.drawImage(logo, { x: 0, y: (DESIGN_H - logoH) / 2, width: logoW, height: logoH });
+  const logoW = 110;
+  const logoH = logoW * (logo.height / logo.width);
+  page.drawImage(logo, { x: 1, y: DESIGN_H - 56.5 - logoH / 2, width: logoW, height: logoH });
 
-  const textX = logoW + 8;
-  const avail = DESIGN_W - textX;
-  const gray = rgb(0.33, 0.33, 0.33);
-  const dark = rgb(0.08, 0.08, 0.08);
-  page.drawText(lines.title, { x: textX, y: 46, size: 7.6, font: regular, color: gray });
-  let nameSize = Math.min(9.2, (avail / bold.widthOfTextAtSize(lines.name, 1)) * 0.995);
+  const avail = DESIGN_W - TEXT_X;
+  const gray = rgb(0.16, 0.16, 0.16);
+  const top = (fromTop: number) => DESIGN_H - fromTop; // baselines measured from the top of the stamp
+  const spaced = (text: string, y: number) => {
+    page.pushOperators(setCharacterSpacing(TRACKING));
+    page.drawText(text, { x: TEXT_X, y, size: FONT_SIZE, font: regular, color: gray });
+    page.pushOperators(setCharacterSpacing(0));
+  };
+  spaced(lines.title, top(22.5));
+
+  let nameSize = FONT_SIZE;
   let nameText = lines.name;
-  if (nameSize < 5.2) {
-    nameSize = 5.2;
+  if (bold.widthOfTextAtSize(nameText, nameSize) > avail) nameSize = (FONT_SIZE * avail) / bold.widthOfTextAtSize(nameText, nameSize);
+  if (nameSize < 9) {
+    nameSize = 9;
     while (nameText.length > 3 && bold.widthOfTextAtSize(`${nameText}...`, nameSize) > avail) nameText = nameText.slice(0, -1);
     nameText = `${nameText.trimEnd()}...`;
   }
-  page.drawText(nameText, { x: textX, y: 34, size: nameSize, font: bold, color: dark });
-  page.drawText(lines.date, { x: textX, y: 22.5, size: 7.6, font: regular, color: gray });
-  page.drawText(lines.verify, { x: textX, y: 11.5, size: 7.6, font: regular, color: gray });
+  page.drawText(nameText, { x: TEXT_X, y: top(51.5), size: nameSize, font: bold, color: rgb(0.1, 0.1, 0.1) });
+  spaced(lines.date, top(71.5));
+  spaced(lines.verify, top(90.5));
 
   page.pushOperators(popGraphicsState());
   return pdf.save();

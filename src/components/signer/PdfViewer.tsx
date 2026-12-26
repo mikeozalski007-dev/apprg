@@ -39,7 +39,7 @@ const PageCanvas = ({ doc, index, width, size, root }: {
     (async () => {
       const page = await doc.getPage(index + 1);
       if (cancelled || !canvas.current) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const viewport = page.getViewport({ scale: (width / size.w) * dpr });
       const c = canvas.current;
       c.width = Math.floor(viewport.width);

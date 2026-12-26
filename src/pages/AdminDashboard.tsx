@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2 } from "lucide-react";
+import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2, Download } from "lucide-react";
 import CropOverlayEditor from "@/components/CropOverlayEditor";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { downloadBlob } from "@/lib/download";
 
 interface CropSettings {
   id: string;
@@ -63,6 +65,8 @@ const AdminDashboard = () => {
   const [facesTotal, setFacesTotal] = useState(0);
   const [loadingFaces, setLoadingFaces] = useState(false);
   const [facesError, setFacesError] = useState("");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [viewFace, setViewFace] = useState<FaceItem | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   // Manual add state
@@ -122,7 +126,8 @@ const AdminDashboard = () => {
       const payload = data as { items?: FaceItem[]; total?: number };
       const items = Array.isArray(payload?.items) ? payload.items : [];
       setFaces((prev) => (offset === 0 ? items : [...prev, ...items]));
-      setFacesTotal(payload?.total ?? items.length);
+      // an empty page means there is nothing more to fetch, whatever the count said
+      setFacesTotal(items.length === 0 ? offset : (payload?.total ?? offset + items.length));
     } catch (err) {
       console.error("Load faces failed:", err);
       setFacesError("Não foi possível carregar os reconhecimentos faciais agora.");
@@ -148,6 +153,30 @@ const AdminDashboard = () => {
   useEffect(() => {
     if (authChecked && activeSection === "faces") void loadFaces(0);
   }, [authChecked, activeSection, loadFaces]);
+
+  // The next pages load by themselves, so every photo ends up on screen without extra clicks.
+  useEffect(() => {
+    if (activeSection === "faces" && !loadingFaces && !facesError && faces.length > 0 && faces.length < facesTotal) {
+      void loadFaces(faces.length);
+    }
+  }, [activeSection, loadingFaces, facesError, faces.length, facesTotal, loadFaces]);
+
+  const downloadFace = async (f: FaceItem) => {
+    if (!f.photo_url) return;
+    setDownloadingId(f.id);
+    try {
+      const res = await fetch(f.photo_url);
+      if (!res.ok) throw new Error(String(res.status));
+      const safe = (f.full_name || "rosto").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+      const day = new Date(f.created_at).toISOString().slice(0, 10);
+      downloadBlob(await res.blob(), `rosto_${safe}_${f.cpf}_${day}.jpg`);
+    } catch (err) {
+      console.error("Download face failed:", err);
+      window.open(f.photo_url, "_blank", "noopener");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const loadCropFor = useCallback(async (name: "default" | "cnh") => {
     let { data } = await supabase.from("crop_settings").select("*").eq("name", name).maybeSingle();
@@ -906,10 +935,16 @@ curl -X POST "${apiBaseUrl}" \\
               <p className="text-sm text-muted-foreground py-8 text-center">Nenhum reconhecimento facial feito ainda.</p>
             )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {faces.map((f) => (
-                <div key={f.id} className="bg-card border border-border rounded-lg overflow-hidden">
+              {faces.map((f, i) => (
+                <div key={f.id} className="bg-card border border-border rounded-lg overflow-hidden animate-fade-in">
                   {f.photo_url
-                    ? <img src={f.photo_url} alt={`Rosto de ${f.full_name ?? f.cpf}`} loading="lazy" className="w-full aspect-[4/3] object-cover bg-muted" />
+                    ? (
+                      <button type="button" onClick={() => setViewFace(f)} aria-label={`Ampliar rosto de ${f.full_name ?? f.cpf}`} className="block w-full bg-muted animate-pulse [&:has(img[data-ready])]:animate-none">
+                        <img src={f.photo_url} alt={`Rosto de ${f.full_name ?? f.cpf}`} loading={i < 12 ? "eager" : "lazy"} decoding="async"
+                          onLoad={(e) => e.currentTarget.setAttribute("data-ready", "")}
+                          className="w-full aspect-[4/3] object-cover" />
+                      </button>
+                    )
                     : <div className="w-full aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">Foto indisponível</div>}
                   <div className="p-3 space-y-2">
                     <div>
@@ -925,6 +960,13 @@ curl -X POST "${apiBaseUrl}" \\
                         {f.status === "approved" ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
                         {f.status === "approved" ? "Aprovado" : "Rejeitado"}
                       </span>
+                      <div className="flex items-center gap-2">
+                      {f.photo_url && (
+                        <button onClick={() => void downloadFace(f)} disabled={downloadingId === f.id} aria-label="Baixar foto"
+                          className="text-xs font-semibold text-primary border border-primary/40 rounded-full px-2.5 py-1.5 disabled:opacity-60 flex items-center gap-1">
+                          {downloadingId === f.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />} Baixar
+                        </button>
+                      )}
                       {f.status === "approved" ? (
                         <button onClick={() => void reviewFace(f.id, "rejected")} disabled={reviewingId === f.id}
                           className="text-xs font-semibold text-destructive border border-destructive/40 rounded-full px-3 py-1.5 disabled:opacity-60">
@@ -936,17 +978,34 @@ curl -X POST "${apiBaseUrl}" \\
                           {reviewingId === f.id ? "Aguarde..." : "Aprovar"}
                         </button>
                       )}
+                      </div>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-            {faces.length < facesTotal && (
+            {loadingFaces && <p className="text-center text-sm text-muted-foreground flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando fotos...</p>}
+            {facesError && faces.length > 0 && faces.length < facesTotal && (
               <button onClick={() => void loadFaces(faces.length)} disabled={loadingFaces}
                 className="block mx-auto text-sm font-medium text-primary border border-primary/40 rounded-full px-5 py-2">
-                {loadingFaces ? "Carregando..." : "Carregar mais"}
+                Tentar carregar o restante
               </button>
             )}
+            <Dialog open={!!viewFace} onOpenChange={(o) => { if (!o) setViewFace(null); }}>
+              <DialogContent className="max-w-2xl p-3">
+                <DialogTitle className="pr-6 text-base">{viewFace?.full_name || "Sem nome"}</DialogTitle>
+                <DialogDescription className="text-xs">
+                  {viewFace ? `${new Date(viewFace.created_at).toLocaleString("pt-BR")} · ${viewFace.document_type === "cnh" ? "CHA Náutica" : "RG"}` : ""}
+                </DialogDescription>
+                {viewFace?.photo_url && <img src={viewFace.photo_url} alt={`Rosto de ${viewFace.full_name ?? viewFace.cpf}`} className="w-full max-h-[70vh] object-contain rounded bg-muted" />}
+                {viewFace && (
+                  <button onClick={() => void downloadFace(viewFace)} disabled={downloadingId === viewFace.id}
+                    className="mx-auto flex items-center gap-2 text-sm font-semibold text-primary border border-primary/40 rounded-full px-5 py-2 disabled:opacity-60">
+                    <Download className="w-4 h-4" /> Baixar foto
+                  </button>
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         )}
 

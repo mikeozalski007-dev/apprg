@@ -5,8 +5,8 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_EXTENSIONS = ["doc", "docx", "odt", "jpg", "jpeg", "png", "pdf"] as const;
 
 /** Signature stamp width as a share of the page width, and its width/height ratio. */
-export const STAMP_WIDTH_SHARE = 0.44;
-export const STAMP_RATIO = 5;
+export const STAMP_WIDTH_SHARE = 0.42;
+export const STAMP_RATIO = 388 / 104;
 
 export function extensionOf(name: string): string {
   const i = name.lastIndexOf(".");
