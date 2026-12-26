@@ -9,11 +9,12 @@ const json = (body: unknown, status = 200) =>
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list"), offset: z.number().int().min(0).max(100000).default(0) }),
   z.object({ action: z.literal("review"), id: z.string().uuid(), status: z.enum(["approved", "rejected"]) }),
+  z.object({ action: z.literal("delete"), id: z.string().uuid() }),
 ]);
 
 const PAGE_SIZE = 60;
 
-// Owner panel: list the face recognitions (with photos) and approve or reject them.
+// Owner panel: list the face recognitions (with photos), approve or reject them, or delete one.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -34,6 +35,22 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
       if (!data) return json({ error: "Not found" }, 404);
       return json({ success: true, item: data });
+    }
+
+    // Deleting the record makes rg-login ask for the face again on the next sign-in (no row newer than the login).
+    if (input.action === "delete") {
+      const { data, error } = await serviceClient
+        .from("face_verifications").delete().eq("id", input.id)
+        .select("id, photo_path, video_path").maybeSingle();
+      if (error) return json({ error: error.message }, 500);
+      if (!data) return json({ error: "Not found" }, 404);
+      const files = [data.photo_path, data.video_path].filter((f): f is string => !!f);
+      let filesRemoved = true;
+      if (files.length > 0) {
+        const { error: removeError } = await serviceClient.storage.from("rg-images").remove(files);
+        if (removeError) { filesRemoved = false; console.error("admin-faces remove files:", removeError.message); }
+      }
+      return json({ success: true, id: data.id, files_removed: filesRemoved });
     }
 
     const { data: rows, error, count } = await serviceClient

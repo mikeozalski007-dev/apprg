@@ -1,8 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2, Download, Video } from "lucide-react";
+import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2, Download, Video, Trash2 } from "lucide-react";
 import CropOverlayEditor from "@/components/CropOverlayEditor";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { downloadBlob } from "@/lib/download";
 
@@ -68,6 +72,8 @@ const AdminDashboard = () => {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [viewFace, setViewFace] = useState<FaceItem | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [faceToDelete, setFaceToDelete] = useState<FaceItem | null>(null);
+  const [deletingFaceId, setDeletingFaceId] = useState<string | null>(null);
 
   // Manual add state
   const [addType, setAddType] = useState<"rg" | "cnh">("rg");
@@ -148,6 +154,26 @@ const AdminDashboard = () => {
       setFacesError("Não foi possível atualizar. Tente novamente.");
     } finally {
       setReviewingId(null);
+    }
+  };
+
+  // Removes the record, the photo and the recording; the app asks for the face again on the next sign-in.
+  const deleteFace = async (face: FaceItem) => {
+    setDeletingFaceId(face.id);
+    setFacesError("");
+    try {
+      const { error } = await supabase.functions.invoke("admin-faces", { body: { action: "delete", id: face.id } });
+      if (error) throw error;
+      setFaces((prev) => prev.filter((f) => f.id !== face.id));
+      setFacesTotal((t) => Math.max(0, t - 1));
+      setViewFace((v) => (v?.id === face.id ? null : v));
+      setFaceToDelete(null);
+    } catch (err) {
+      console.error("Delete face failed:", err);
+      setFacesError("Não foi possível excluir a facial. Tente novamente.");
+      setFaceToDelete(null);
+    } finally {
+      setDeletingFaceId(null);
     }
   };
 
@@ -1020,6 +1046,11 @@ curl -X POST "${apiBaseUrl}" \\
                       )}
                       </div>
                     </div>
+                    <button onClick={() => setFaceToDelete(f)} disabled={deletingFaceId === f.id}
+                      className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-destructive border border-destructive/40 rounded-full px-3 py-1.5 disabled:opacity-60">
+                      {deletingFaceId === f.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      {deletingFaceId === f.id ? "Excluindo..." : "Excluir facial"}
+                    </button>
                   </div>
                 </div>
               ))}
@@ -1031,6 +1062,25 @@ curl -X POST "${apiBaseUrl}" \\
                 Tentar carregar o restante
               </button>
             )}
+            <AlertDialog open={!!faceToDelete} onOpenChange={(o) => { if (!o && !deletingFaceId) setFaceToDelete(null); }}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Excluir esta facial?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    A foto e a gravação de {faceToDelete?.full_name || "Sem nome"} serão apagadas e não poderão ser recuperadas.
+                    O reconhecimento facial será pedido de novo na próxima vez que essa pessoa entrar.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={!!deletingFaceId}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction disabled={!!deletingFaceId}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={(e) => { e.preventDefault(); if (faceToDelete) void deleteFace(faceToDelete); }}>
+                    {deletingFaceId ? "Excluindo..." : "Excluir"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Dialog open={!!viewFace} onOpenChange={(o) => { if (!o) setViewFace(null); }}>
               <DialogContent className="max-w-2xl p-3 max-h-[95vh] overflow-y-auto">
                 <DialogTitle className="pr-6 text-base">{viewFace?.full_name || "Sem nome"}</DialogTitle>
