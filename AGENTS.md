@@ -16,4 +16,4 @@
 ## VPS deployment
 - APPRG's intended production is the owner's shared Contabo VPS under `/opt/apprg`; deploy committed source only with `scripts/vps/enviar.sh` after migration blockers are resolved, because Lovable is retained for editing and the owner must confirm cutover before retiring Cloud.
 - VPS changes must be scoped to APPRG resources; append/validate/reload only its block in the shared Caddy, never restart or alter other apps, and never run global Docker cleanup, because the VPS hosts unrelated production systems.
-- The Android app is built with `npm run apk` (`vite build --mode apk`, values in `.env.apk`): the APK must talk only to the VPS API, while Lovable's own build keeps using the Cloud `.env`.
+- The Android app is built with `npm run apk` (mode `apk`, `.env.apk`); it creates/syncs Android and declares camera permission. Keep the Cloud preview environment unchanged and bundle pointer-backed face models into both VPS and APK output so production does not call Lovable at runtime.

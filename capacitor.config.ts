@@ -4,13 +4,11 @@ const config: CapacitorConfig = {
   appId: 'com.govbr.app',
   appName: 'GOVBR',
   webDir: 'dist',
-  // O APK roda o app empacotado (pasta dist). Para testar com hot-reload
-  // apontando para um site online, descomente o bloco abaixo:
-  // server: { url: 'https://identidade-doc.com', cleartext: true },
+  // O APK roda o app empacotado (dist); .env.apk define a API da VPS.
 
   android: {
     backgroundColor: '#FFFFFF',
-    allowMixedContent: true,
+    allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
     overScrollMode: 'never',

@@ -11,7 +11,7 @@ ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY \
     VITE_SUPABASE_PROJECT_ID=apprg-vps NODE_OPTIONS=--max-old-space-size=4096
-RUN rm -f .env && bunx vite build
+RUN rm -f .env && bunx vite build && bun run assets:bundle
 
 FROM node:22-slim
 WORKDIR /app
