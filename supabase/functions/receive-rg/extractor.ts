@@ -35,7 +35,9 @@ const SCHEMA = {
 const INSTRUCTIONS =
   "Você lê documentos brasileiros de identificação (RG digital ou CNH Náutica) e devolve apenas os dados que estão escritos neles. " +
   "Nunca invente: se um dado não aparece com clareza, devolva null. O nome do titular não é o nome da mãe nem o do pai. " +
-  "A data de nascimento não é a data de emissão nem a de validade.";
+  "A data de nascimento não é a data de emissão nem a de validade. Em \"Filiação\" aparecem pai e mãe: devolva só a mãe. " +
+  "O documento pode estar torto, cortado, em foto de tela ou com mais de uma página; leia todas as páginas e imagens antes de responder. " +
+  "Corrija apenas erros evidentes de leitura (letras trocadas); não complete nomes que estão incompletos.";
 
 /** Reads the personal data printed on the document. Returns null when nothing could be read. */
 export async function extractDocumentData(sources: DocSource[]): Promise<ExtractedData | null> {
@@ -50,7 +52,7 @@ export async function extractDocumentData(sources: DocSource[]): Promise<Extract
   const stream = await streamResponse({
     model: "openai/gpt-6-astra",
     instructions: INSTRUCTIONS,
-    reasoning: { effort: "low" },
+    reasoning: { effort: "medium" },
     input: [{
       role: "user",
       content: [

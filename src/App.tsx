@@ -14,6 +14,8 @@ import Wallet from "./pages/Wallet";
 import Dados from "./pages/Dados";
 import MenuPage from "./pages/MenuPage";
 import QrScanner from "./pages/QrScanner";
+import FaceRecognition from "./pages/FaceRecognition";
+import Signer from "./pages/Signer";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -39,6 +41,8 @@ const App = () => (
           <Route path="/dados" element={<Dados />} />
           <Route path="/menu" element={<MenuPage />} />
           <Route path="/leitor-qr" element={<QrScanner />} />
+          <Route path="/reconhecimento-facial" element={<FaceRecognition />} />
+          <Route path="/assinar" element={<Signer />} />
           <Route path="/documento" element={<DocumentViewer />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />

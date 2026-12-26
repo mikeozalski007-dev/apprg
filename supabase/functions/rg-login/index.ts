@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+import { signFaceToken } from "../_shared/face-token.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -77,13 +79,38 @@ serve(async (req) => {
       p_identifier: cpf, p_type: "user", p_ip: clientIp, p_success: true,
     });
 
-    // Fetch crop settings matching the document type
+    // Crop settings and the latest face recognition of this generated login, read at the same time.
     const cropName = docType === "cnh" ? "cnh" : "default";
-    const { data: cropSettings } = await supabase
-      .from("crop_settings")
-      .select("front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height")
-      .eq("name", cropName)
-      .maybeSingle();
+    const [cropRes, faceRes] = await Promise.all([
+      supabase
+        .from("crop_settings")
+        .select("front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height")
+        .eq("name", cropName)
+        .maybeSingle(),
+      supabase
+        .from("face_verifications")
+        .select("status")
+        .eq("document_type", docType)
+        .eq("document_id", doc.id)
+        .gte("created_at", doc.login_generated_at)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    const cropSettings = cropRes.data;
+
+    if (faceRes.data?.status === "rejected") {
+      return new Response(
+        JSON.stringify({ success: false, message: "Seu acesso foi bloqueado. Entre em contato para mais informações." }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // First access after the login was generated: the face must be confirmed.
+    const faceRequired = !faceRes.data;
+    const faceToken = faceRequired
+      ? await signFaceToken(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, docType, doc.id)
+      : null;
 
     return new Response(
       JSON.stringify({
@@ -105,6 +132,8 @@ serve(async (req) => {
           document_type: docType,
         },
         crop_settings: cropSettings || null,
+        face_required: faceRequired,
+        face_token: faceToken,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

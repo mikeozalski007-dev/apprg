@@ -18,7 +18,7 @@ const SERVICES: Service[] = [
   { label: "Procuração eletrônica", icon: Handshake, badge: "NOVO" },
   { label: "Caixa Postal", icon: Mail },
   { label: "Carteira de documentos", icon: Wallet, to: "/carteira" },
-  { label: "Assinar documentos digitalmente", icon: FileSignature },
+  { label: "Assinar documentos digitalmente", icon: FileSignature, to: "/assinar" },
   { label: "Govinho (crianças até 6 anos)", icon: Baby },
   { label: "Agenda gov.br", icon: CalendarDays },
   { label: "Consultar serviços solicitados", icon: FileSearch },

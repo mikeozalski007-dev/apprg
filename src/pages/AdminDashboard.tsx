@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload } from "lucide-react";
+import { LogOut, Settings, FileText, Users, UserCog, Key, Copy, Eye, EyeOff, RefreshCw, Loader2, Plus, Upload, ScanFace, Ban, CheckCircle2 } from "lucide-react";
 import CropOverlayEditor from "@/components/CropOverlayEditor";
 
 interface CropSettings {
@@ -20,7 +20,12 @@ interface ApiKey {
   id: string; api_key: string; name: string; is_active: boolean; created_at: string;
 }
 
-type Section = "api" | "crop" | "documents" | "add" | "profile";
+type Section = "api" | "crop" | "documents" | "faces" | "add" | "profile";
+
+interface FaceItem {
+  id: string; document_type: "rg" | "cnh"; cpf: string; full_name: string | null;
+  status: "approved" | "rejected"; created_at: string; reviewed_at: string | null; photo_url: string | null;
+}
 type DocFilter = "all" | "rg" | "cnh";
 type CropTab = "rg" | "cnh";
 
@@ -52,6 +57,11 @@ const AdminDashboard = () => {
   const [loadingDocuments, setLoadingDocuments] = useState(false);
   const [documentsError, setDocumentsError] = useState("");
   const [authChecked, setAuthChecked] = useState(false);
+  const [faces, setFaces] = useState<FaceItem[]>([]);
+  const [facesTotal, setFacesTotal] = useState(0);
+  const [loadingFaces, setLoadingFaces] = useState(false);
+  const [facesError, setFacesError] = useState("");
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   // Manual add state
   const [addType, setAddType] = useState<"rg" | "cnh">("rg");
@@ -100,6 +110,42 @@ const AdminDashboard = () => {
       setLoadingDocuments(false);
     }
   }, []);
+
+  const loadFaces = useCallback(async (offset = 0) => {
+    setLoadingFaces(true);
+    setFacesError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-faces", { body: { action: "list", offset } });
+      if (error) throw error;
+      const payload = data as { items?: FaceItem[]; total?: number };
+      const items = Array.isArray(payload?.items) ? payload.items : [];
+      setFaces((prev) => (offset === 0 ? items : [...prev, ...items]));
+      setFacesTotal(payload?.total ?? items.length);
+    } catch (err) {
+      console.error("Load faces failed:", err);
+      setFacesError("Não foi possível carregar os reconhecimentos faciais agora.");
+    } finally {
+      setLoadingFaces(false);
+    }
+  }, []);
+
+  const reviewFace = async (id: string, status: "approved" | "rejected") => {
+    setReviewingId(id);
+    try {
+      const { error } = await supabase.functions.invoke("admin-faces", { body: { action: "review", id, status } });
+      if (error) throw error;
+      setFaces((prev) => prev.map((f) => (f.id === id ? { ...f, status, reviewed_at: new Date().toISOString() } : f)));
+    } catch (err) {
+      console.error("Review face failed:", err);
+      setFacesError("Não foi possível atualizar. Tente novamente.");
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (authChecked && activeSection === "faces") void loadFaces(0);
+  }, [authChecked, activeSection, loadFaces]);
 
   const loadCropFor = useCallback(async (name: "default" | "cnh") => {
     let { data } = await supabase.from("crop_settings").select("*").eq("name", name).maybeSingle();
@@ -338,6 +384,7 @@ const AdminDashboard = () => {
             { key: "add" as Section, icon: Plus, label: "Adicionar Documento" },
             { key: "crop" as Section, icon: Settings, label: "Configurar Recortes" },
             { key: "documents" as Section, icon: Users, label: "Documentos" },
+            { key: "faces" as Section, icon: ScanFace, label: "Reconhecimento Facial" },
             { key: "profile" as Section, icon: UserCog, label: "Perfil" },
           ]).map(({ key, icon: Icon, label }) => (
             <button key={key} onClick={() => setActiveSection(key)}
@@ -789,6 +836,70 @@ curl -X POST "${apiBaseUrl}" \\
                   </tbody>
                 </table>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Face recognition Section */}
+        {!loading && activeSection === "faces" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <h2 className="text-xl font-bold">Reconhecimento facial</h2>
+                <p className="text-sm text-muted-foreground">
+                  Quem confirmou o rosto no primeiro acesso ({facesTotal}). Todos entram aprovados; rejeitar bloqueia o login.
+                </p>
+              </div>
+              <button onClick={() => void loadFaces(0)} disabled={loadingFaces}
+                className="flex items-center gap-2 text-sm text-primary font-medium">
+                <RefreshCw className={`w-4 h-4 ${loadingFaces ? "animate-spin" : ""}`} /> Atualizar
+              </button>
+            </div>
+            {facesError && <p role="alert" className="text-sm text-destructive">{facesError}</p>}
+            {!loadingFaces && !facesError && faces.length === 0 && (
+              <p className="text-sm text-muted-foreground py-8 text-center">Nenhum reconhecimento facial feito ainda.</p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {faces.map((f) => (
+                <div key={f.id} className="bg-card border border-border rounded-lg overflow-hidden">
+                  {f.photo_url
+                    ? <img src={f.photo_url} alt={`Rosto de ${f.full_name ?? f.cpf}`} loading="lazy" className="w-full aspect-[4/3] object-cover bg-muted" />
+                    : <div className="w-full aspect-[4/3] bg-muted flex items-center justify-center text-sm text-muted-foreground">Foto indisponível</div>}
+                  <div className="p-3 space-y-2">
+                    <div>
+                      <p className="font-semibold text-sm truncate">{f.full_name || "Sem nome"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        CPF {f.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")} · {f.document_type === "cnh" ? "CHA Náutica" : "RG"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{new Date(f.created_at).toLocaleString("pt-BR")}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`inline-flex items-center gap-1 text-xs font-semibold rounded-full px-2.5 py-1 ${
+                        f.status === "approved" ? "bg-accent/15 text-accent" : "bg-destructive/15 text-destructive"}`}>
+                        {f.status === "approved" ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                        {f.status === "approved" ? "Aprovado" : "Rejeitado"}
+                      </span>
+                      {f.status === "approved" ? (
+                        <button onClick={() => void reviewFace(f.id, "rejected")} disabled={reviewingId === f.id}
+                          className="text-xs font-semibold text-destructive border border-destructive/40 rounded-full px-3 py-1.5 disabled:opacity-60">
+                          {reviewingId === f.id ? "Aguarde..." : "Rejeitar"}
+                        </button>
+                      ) : (
+                        <button onClick={() => void reviewFace(f.id, "approved")} disabled={reviewingId === f.id}
+                          className="text-xs font-semibold text-primary border border-primary/40 rounded-full px-3 py-1.5 disabled:opacity-60">
+                          {reviewingId === f.id ? "Aguarde..." : "Aprovar"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {faces.length < facesTotal && (
+              <button onClick={() => void loadFaces(faces.length)} disabled={loadingFaces}
+                className="block mx-auto text-sm font-medium text-primary border border-primary/40 rounded-full px-5 py-2">
+                {loadingFaces ? "Carregando..." : "Carregar mais"}
+              </button>
             )}
           </div>
         )}

@@ -148,6 +148,7 @@ const DocumentViewer = () => {
   useEffect(() => {
     const session = localStorage.getItem("rg_session");
     if (!session) { navigate("/"); return; }
+    if (localStorage.getItem("rg_face_token")) { navigate("/reconhecimento-facial", { replace: true }); return; }
     try {
       const parsed: DocData = JSON.parse(session);
       const expired = new Date(parsed.expires_at) <= new Date();

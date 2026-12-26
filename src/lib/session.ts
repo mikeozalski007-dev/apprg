@@ -56,9 +56,30 @@ export function docTitle(doc: UserDoc): string {
   return doc.document_type === "cnh" ? "CNH Náutica" : "Carteira de Identidade";
 }
 
+// ---- Face recognition pending after the first access of a generated login ----
+
+const FACE_TOKEN_KEY = "rg_face_token";
+
+export function getFaceToken(): string | null {
+  try {
+    return localStorage.getItem(FACE_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setFaceToken(token: string) {
+  localStorage.setItem(FACE_TOKEN_KEY, token);
+}
+
+export function clearFaceToken() {
+  localStorage.removeItem(FACE_TOKEN_KEY);
+}
+
 export function logout() {
   const doc = getSession();
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(FACE_TOKEN_KEY);
   localStorage.removeItem("rg_crop_settings");
   localStorage.removeItem("rg_needs_processing");
   if (doc) {

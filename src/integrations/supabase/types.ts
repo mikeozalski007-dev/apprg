@@ -53,6 +53,7 @@ export type Database = {
           front_image_url: string | null
           full_name: string | null
           id: string
+          login_generated_at: string
           mother_name: string | null
           original_pdf_url: string | null
           password: string
@@ -71,6 +72,7 @@ export type Database = {
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          login_generated_at?: string
           mother_name?: string | null
           original_pdf_url?: string | null
           password: string
@@ -88,6 +90,7 @@ export type Database = {
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          login_generated_at?: string
           mother_name?: string | null
           original_pdf_url?: string | null
           password?: string
@@ -155,6 +158,43 @@ export type Database = {
         }
         Relationships: []
       }
+      face_verifications: {
+        Row: {
+          cpf: string
+          created_at: string
+          document_id: string
+          document_type: string
+          full_name: string | null
+          id: string
+          photo_path: string
+          reviewed_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          cpf: string
+          created_at?: string
+          document_id: string
+          document_type: string
+          full_name?: string | null
+          id?: string
+          photo_path: string
+          reviewed_at?: string | null
+          status?: string
+        }
+        Update: {
+          cpf?: string
+          created_at?: string
+          document_id?: string
+          document_type?: string
+          full_name?: string | null
+          id?: string
+          photo_path?: string
+          reviewed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       login_attempts: {
         Row: {
           attempt_type: string
@@ -194,6 +234,7 @@ export type Database = {
           front_image_url: string | null
           full_name: string | null
           id: string
+          login_generated_at: string
           mother_name: string | null
           original_pdf_url: string | null
           password: string
@@ -212,6 +253,7 @@ export type Database = {
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          login_generated_at?: string
           mother_name?: string | null
           original_pdf_url?: string | null
           password: string
@@ -229,6 +271,7 @@ export type Database = {
           front_image_url?: string | null
           full_name?: string | null
           id?: string
+          login_generated_at?: string
           mother_name?: string | null
           original_pdf_url?: string | null
           password?: string
