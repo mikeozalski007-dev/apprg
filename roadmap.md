@@ -9,4 +9,4 @@
 - [ ] Dono: fazer o primeiro cadastro em https://meudocdigital.com/admin (vira dono) e testar login, envio, facial, assinador pelo domínio real.
 - [ ] Dono: gerar o APK no Android Studio (comandos entregues) e testar.
 - [ ] Destino externo das cópias (aguarda máquina/serviço do dono).
-- [ ] Desativar a versão Lovable só após confirmação expressa do dono; nada é apagado.
+- [x] Versão Lovable fechada ao público em 26/12 com autorização do dono (endereço first-sprout-owner.lovable.app só para a conta dele; nada apagado, prévia continua para edição).
