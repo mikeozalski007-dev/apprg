@@ -636,7 +636,7 @@ const AdminDashboard = () => {
 
                 <div className="bg-muted rounded-lg p-3 space-y-2 text-xs">
                   <h4 className="font-semibold text-foreground text-sm">Velocidade, processamento e solicitações simultâneas</h4>
-                  <p>A chave e a criação/atualização do login são verificadas em uma única operação. Os arquivos são salvos em paralelo depois da resposta; a leitura por IA também acontece depois. O HTTP 200 confirma as credenciais, não a conclusão do envio dos arquivos nem da leitura por IA.</p>
+                  <p>A chave e a criação/atualização do login são verificadas em uma única operação. Os arquivos são salvos em paralelo depois da resposta. O HTTP 200 confirma as credenciais, não a conclusão do envio dos arquivos.</p>
                   <p>Envie full_name, birth_date, mother_name e birthplace. Na VPS não há leitura automática por IA: os dados pessoais devem ser enviados pelo seu sistema ou preenchidos no painel. Nome é salvo junto com o login; os demais dados são salvos em segundo plano com os arquivos e podem aparecer somente no próximo acesso.</p>
                   <p>Pedidos de CPFs diferentes podem ser enviados em paralelo. Para o mesmo CPF e tipo, o registro é atualizado, não duplicado; pedidos próximos preservam a senha pela janela de 5 segundos baseada na última atualização. Isso não garante a ordem dos arquivos de pedidos concorrentes: evite enviar versões diferentes do mesmo documento ao mesmo tempo.</p>
                   <p>Use a senha devolvida pela resposta, nunca uma senha calculada pelo outro sistema. A senha tem seis dígitos numéricos; expires_at usa 60 dias quando omitido. Não há prazo fixo garantido para o processamento ou conclusão da IA.</p>

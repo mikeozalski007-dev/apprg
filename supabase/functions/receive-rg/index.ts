@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type DocSource, extractDocumentData } from "./extractor.ts";
+import { publicStorageUrl } from "../_shared/storage-url.ts";
+import { shouldExtractDocument } from "./extraction-policy.ts";
 import {
   type DocType,
   base64ToUint8Array,
@@ -145,7 +147,7 @@ async function uploadFile(path: string, payload: File | string, fallbackType: st
   const { data: signed, error: signError } = await supabase.storage
     .from("rg-images").createSignedUrl(uploadData.path, SIGNED_URL_TTL);
   if (signError) { console.error("Sign error:", path, signError); return ""; }
-  return signed?.signedUrl || "";
+  return publicStorageUrl(signed?.signedUrl || "", Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_PUBLIC_URL"));
 }
 
 async function payloadBytes(payload: File | string): Promise<Uint8Array> {
@@ -277,7 +279,7 @@ serve(async (req) => {
         }
 
         // Whatever the caller did not send is read from the document by AI.
-        if (!fullName || !birthDateIso || !mother || !place) {
+        if (shouldExtractDocument(Deno.env.get("APPRG_DISABLE_AI"), fullName, birthDateIso, mother, place)) {
           try {
             const sources: DocSource[] = [];
             if (pdf) sources.push({ kind: "pdf", mime: "application/pdf", bytes: await payloadBytes(pdf) });

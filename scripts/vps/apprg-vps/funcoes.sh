@@ -7,5 +7,9 @@ for d in "$F"/*/; do
   n=$(basename "$d"); [ "$n" = main ] && continue
   rm -rf "$V/$n.novo"; cp -r "$d" "$V/$n.novo"; rm -rf "$V/$n"; mv "$V/$n.novo" "$V/$n"
 done
-cd /opt/apprg/supabase && docker compose restart functions >/dev/null
+cd /opt/apprg/supabase
+# A produção na VPS foi escolhida sem IA. O arquivo não contém chaves no código-fonte.
+umask 077
+grep -q '^APPRG_DISABLE_AI=' funcoes.env || printf '\nAPPRG_DISABLE_AI=true\n' >> funcoes.env
+docker compose up -d --no-deps --force-recreate functions >/dev/null
 echo FUNCOES_OK

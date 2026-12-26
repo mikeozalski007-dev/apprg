@@ -1,6 +1,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { requireAdmin, serviceClient } from "../_shared/admin-auth.ts";
+import { publicStorageUrl } from "../_shared/storage-url.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -47,7 +48,9 @@ Deno.serve(async (req) => {
     const urls = new Map<string, string>();
     if (paths.length > 0) {
       const { data: signed } = await serviceClient.storage.from("rg-images").createSignedUrls(paths, 3600);
-      for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
+      for (const s of signed ?? []) if (s.path && s.signedUrl) {
+        urls.set(s.path, publicStorageUrl(s.signedUrl, Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_PUBLIC_URL")));
+      }
     }
 
     return json({
