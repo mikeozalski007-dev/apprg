@@ -43,6 +43,13 @@
       "when": 1798295076956,
       "tag": "0005_reconhecimento_facial",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798297899492,
+      "tag": "0006_recorte_terceira_tela",
+      "breakpoints": true
     }
   ]
 }

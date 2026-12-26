@@ -9,6 +9,7 @@ interface CropSettings {
   front_x: number; front_y: number; front_width: number; front_height: number;
   back_x: number; back_y: number; back_width: number; back_height: number;
   qr_x: number; qr_y: number; qr_width: number; qr_height: number;
+  extra_x: number; extra_y: number; extra_width: number; extra_height: number;
 }
 
 interface RGDoc {
@@ -33,6 +34,7 @@ const DEFAULT_CROP = {
   front_x: 5, front_y: 5, front_width: 40, front_height: 45,
   back_x: 55, back_y: 5, back_width: 40, back_height: 45,
   qr_x: 5, qr_y: 55, qr_width: 20, qr_height: 20,
+  extra_x: 0, extra_y: 0, extra_width: 0, extra_height: 0,
 };
 
 const AdminDashboard = () => {
@@ -236,8 +238,8 @@ const AdminDashboard = () => {
     if (!current) return;
     setSaving(true);
     try {
-      const { front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height } = current;
-      const payload = { front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height };
+      const { front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height, extra_x, extra_y, extra_width, extra_height } = current;
+      const payload = { front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height, extra_x, extra_y, extra_width, extra_height };
 
       const { data, error } = await supabase.from("crop_settings")
         .update(payload).eq("name", name).select();
@@ -763,7 +765,7 @@ curl -X POST "${apiBaseUrl}" \\
               <Settings className="w-5 h-5 text-primary" /> Configurar Regiões de Recorte
             </h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Cada tipo de documento tem sua própria matriz de 3 recortes. Selecione abaixo qual quer configurar.
+              Cada tipo de documento tem sua própria matriz: frente, meio, verso e QR Code, na ordem em que aparecem no documento. Deixe a largura de “Verso” em 0 quando a folha tiver só dois blocos.
             </p>
 
             <div className="flex gap-2 mb-4 border-b border-border">

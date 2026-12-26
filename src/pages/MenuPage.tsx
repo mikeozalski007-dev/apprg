@@ -16,8 +16,8 @@ const MenuPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-muted/60">
-      <div className="mx-auto max-w-md min-h-screen bg-card flex flex-col pb-24">
+    <div className="min-h-[100dvh] bg-muted/60">
+      <div className="mx-auto max-w-md min-h-[100dvh] bg-card flex flex-col pb-24">
         <header className="bg-[hsl(var(--govbr-blue-dark))] text-primary-foreground px-4 py-4 text-center text-[15px] font-medium">Menu</header>
         <main className="px-4 pt-5">
           <div className="flex items-center gap-3 mb-5">

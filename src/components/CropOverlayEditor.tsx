@@ -10,6 +10,7 @@ interface CropSettings {
   front_x: number; front_y: number; front_width: number; front_height: number;
   back_x: number; back_y: number; back_width: number; back_height: number;
   qr_x: number; qr_y: number; qr_width: number; qr_height: number;
+  extra_x: number; extra_y: number; extra_width: number; extra_height: number;
 }
 
 interface Props {
@@ -21,8 +22,10 @@ type DragMode = "move" | "resize-br" | "resize-bl" | "resize-tr" | "resize-tl" |
 
 const REGIONS = [
   { key: "front", label: "FRENTE", color: "#1e64c8", bgColor: "rgba(30,100,200,0.25)", borderColor: "rgba(30,100,200,0.8)" },
-  { key: "back", label: "VERSO", color: "#c89620", bgColor: "rgba(200,150,30,0.25)", borderColor: "rgba(200,150,30,0.8)" },
+  { key: "back", label: "MEIO", color: "#c89620", bgColor: "rgba(200,150,30,0.25)", borderColor: "rgba(200,150,30,0.8)" },
   { key: "qr", label: "QR CODE", color: "#1eb450", bgColor: "rgba(30,180,80,0.25)", borderColor: "rgba(30,180,80,0.8)" },
+  // Screens follow the sheet from top to bottom: front, middle (key "back") and back (key "extra"). Width 0 on the last one = the sheet has only two blocks.
+  { key: "extra", label: "VERSO", color: "#8a3fc8", bgColor: "rgba(138,63,200,0.22)", borderColor: "rgba(138,63,200,0.8)" },
 ] as const;
 
 const CropOverlayEditor = ({ cropSettings, onCropChange }: Props) => {
@@ -43,8 +46,8 @@ const CropOverlayEditor = ({ cropSettings, onCropChange }: Props) => {
     const clamped = {
       x: Math.max(0, Math.min(100 - region.width, region.x)),
       y: Math.max(0, Math.min(100 - region.height, region.y)),
-      width: Math.max(2, Math.min(100, region.width)),
-      height: Math.max(2, Math.min(100, region.height)),
+      width: Math.max(key === "extra" ? 0 : 2, Math.min(100, region.width)),
+      height: Math.max(key === "extra" ? 0 : 2, Math.min(100, region.height)),
     };
     onCropChange({
       ...cropSettings,
@@ -187,7 +190,7 @@ const CropOverlayEditor = ({ cropSettings, onCropChange }: Props) => {
           </div>
 
           {/* Legend */}
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             {REGIONS.map(r => (
               <div key={r.key} className="flex items-center gap-2 text-xs font-medium">
                 <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: r.color }} />
@@ -266,7 +269,7 @@ const CropOverlayEditor = ({ cropSettings, onCropChange }: Props) => {
           </div>
 
           {/* Numeric values table */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {REGIONS.map(({ key, label, color }) => {
               const region = getRegion(key);
               return (

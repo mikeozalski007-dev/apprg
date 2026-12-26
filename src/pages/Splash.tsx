@@ -35,7 +35,7 @@ const Splash = () => {
       </div>
 
       {/* Bottom actions */}
-      <div className="w-full px-8 pb-3 pt-5 space-y-3 shrink-0 bg-card">
+      <div className="w-full px-8 py-4 space-y-3 flex-1 flex flex-col justify-center bg-card">
         <button
           onClick={() => navigate("/login")}
           className="w-full rounded-full py-3.5 font-semibold text-base text-primary-foreground transition-all hover:opacity-90 active:scale-[0.98] bg-primary"

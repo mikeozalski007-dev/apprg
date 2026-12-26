@@ -93,8 +93,8 @@ const DadosContent = ({ doc }: { doc: UserDoc }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[hsl(0,0%,95%)]">
-      <div className="mx-auto max-w-md min-h-screen bg-[hsl(0,0%,95%)] pb-40">
+    <div className="min-h-[100dvh] bg-[hsl(0,0%,95%)]">
+      <div className="mx-auto max-w-md min-h-[100dvh] bg-[hsl(0,0%,95%)] pb-40">
         <header className="bg-card flex items-center justify-between px-4 py-3">
           <img src={govbrLogo} alt="gov.br" className="h-8 object-contain" />
           <UserAvatar doc={doc} />

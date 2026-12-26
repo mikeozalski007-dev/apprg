@@ -175,8 +175,8 @@ const Signer = () => {
   const ext = current ? extensionOf(current.name) : "";
 
   return (
-    <div className="min-h-screen bg-white text-[#222] font-raleway">
-      <div className="mx-auto max-w-[520px] min-h-screen bg-white relative">
+    <div className="min-h-[100dvh] bg-white text-[#222] font-raleway">
+      <div className="mx-auto max-w-[520px] min-h-[100dvh] bg-white relative">
         {/* Top strip and header of the signer */}
         <div className="bg-[#0b2a5b] flex items-center gap-3 px-3 h-[30px] overflow-hidden">
           <span className="text-white font-extrabold text-[17px] tracking-tight leading-none">gov.br</span>
@@ -200,7 +200,7 @@ const Signer = () => {
         </section>
 
         {stuck && (
-          <div className="fixed top-0 inset-x-app z-30">
+          <div className="fixed top-0 inset-x-app z-30 pt-safe bg-white">
             <div className="mx-auto max-w-[520px] bg-white px-3 pt-3 pb-2 shadow-[0_6px_10px_rgba(0,0,0,0.35)]"><Stepper step={step} compact /></div>
           </div>
         )}
@@ -343,7 +343,7 @@ const Signer = () => {
       )}
 
       {viewing && (
-        <div className="fixed inset-y-0 inset-x-app z-50 bg-white flex flex-col">
+        <div className="fixed inset-y-0 inset-x-app z-50 bg-white flex flex-col pt-safe">
           <div className="flex items-center justify-between px-3 py-2 border-b border-[#ddd] bg-white">
             <span className="truncate text-[15px] text-[#222]">{viewing.name}</span>
             <button type="button" onClick={() => setViewing(null)} aria-label="Fechar documento" className="w-9 h-9 flex items-center justify-center"><X className="w-6 h-6" /></button>

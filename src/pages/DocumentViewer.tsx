@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { User, CreditCard, QrCode, MoreVertical, CheckCircle, AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, MoreVertical, X, ZoomIn, ZoomOut } from "lucide-react";
+import govbrLogo from "@/assets/govbr-logo.png";
+import BottomNav from "@/components/BottomNav";
 
 interface DocData {
   id: string;
@@ -19,12 +21,17 @@ interface CropSettings {
   front_x: number; front_y: number; front_width: number; front_height: number;
   back_x: number; back_y: number; back_width: number; back_height: number;
   qr_x: number; qr_y: number; qr_width: number; qr_height: number;
+  /** Third screen (extra data block of the sheet); width 0 or missing = the sheet has none. */
+  extra_x?: number; extra_y?: number; extra_width?: number; extra_height?: number;
 }
 
-type Tab = "front" | "back" | "qrcode";
+type Tab = "front" | "back" | "extra" | "qrcode";
+type Images = Partial<Record<Tab, string>>;
+
+const hasExtra = (crop: CropSettings | null) => !!crop && Number(crop.extra_width) > 0 && Number(crop.extra_height) > 0;
 
 // Cache for processed images (versioned by document + crop settings)
-const imageCache: Record<string, Record<Tab, string>> = {};
+const imageCache: Record<string, Images> = {};
 
 const getCropSignature = (crop: CropSettings | null) => {
   if (!crop) return "no-crop";
@@ -32,12 +39,13 @@ const getCropSignature = (crop: CropSettings | null) => {
     crop.front_x, crop.front_y, crop.front_width, crop.front_height,
     crop.back_x, crop.back_y, crop.back_width, crop.back_height,
     crop.qr_x, crop.qr_y, crop.qr_width, crop.qr_height,
+    crop.extra_x ?? 0, crop.extra_y ?? 0, crop.extra_width ?? 0, crop.extra_height ?? 0,
   ].join("_");
 };
 
 const buildCropCacheKey = (doc: DocData, crop: CropSettings | null) => {
   const pdfSignature = doc.original_pdf_url || "no-pdf";
-  return `rg_images_${doc.id}_${doc.updated_at}_${getCropSignature(crop)}_${pdfSignature}`;
+  return `rg_images_${doc.id}_v2_${doc.updated_at}_${getCropSignature(crop)}_${pdfSignature}`;
 };
 
 const clearDocumentImageCaches = (docId: string) => {
@@ -55,20 +63,24 @@ const clearDocumentImageCaches = (docId: string) => {
   }
 };
 
+const SLIDE_LABEL: Record<Tab, string> = { front: "Frente", back: "Meio", extra: "Verso", qrcode: "QR Code" };
+
 const DocumentViewer = () => {
   const [doc, setDoc] = useState<DocData | null>(null);
   const [searchParams] = useSearchParams();
+  const [slides, setSlides] = useState<Tab[]>(["front", "back", "qrcode"]);
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const aba = searchParams.get("aba");
-    return aba === "back" || aba === "qrcode" ? aba : "front";
+    return aba === "back" || aba === "qrcode" || aba === "extra" ? aba : "front";
   });
   const [isExpired, setIsExpired] = useState(false);
-  const [processedImages, setProcessedImages] = useState<Record<Tab, string> | null>(null);
+  const [processedImages, setProcessedImages] = useState<Images | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const navigate = useNavigate();
 
   const processPdfCrops = useCallback(async (pdfUrl: string, cropSettings: CropSettings, cacheKey: string) => {
-    // Check memory cache first
     if (imageCache[cacheKey]) {
       setProcessedImages(imageCache[cacheKey]);
       return;
@@ -76,68 +88,57 @@ const DocumentViewer = () => {
 
     setProcessing(true);
     try {
-      // Load pdf.js dynamically
       const pdfjsLib = await loadPdfJs();
-      
-      // Fetch the PDF
       const response = await fetch(pdfUrl);
       const arrayBuffer = await response.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       const page = await pdf.getPage(1);
       const viewport = page.getViewport({ scale: 3 }); // High quality
-      
-      // Render full page
+
       const fullCanvas = document.createElement("canvas");
       fullCanvas.width = viewport.width;
       fullCanvas.height = viewport.height;
       const ctx = fullCanvas.getContext("2d")!;
       await page.render({ canvasContext: ctx, viewport }).promise;
 
-      // Crop regions and rotate 90° left
-      const regions: { key: Tab; prefix: string }[] = [
-        { key: "front", prefix: "front" },
-        { key: "back", prefix: "back" },
-        { key: "qrcode", prefix: "qr" },
+      // The cards are shown standing up (turned 90°); the QR code stays as it is.
+      const regions: { key: Tab; prefix: string; rotate: boolean }[] = [
+        { key: "front", prefix: "front", rotate: true },
+        { key: "back", prefix: "back", rotate: true },
+        ...(hasExtra(cropSettings) ? [{ key: "extra" as Tab, prefix: "extra", rotate: true }] : []),
+        { key: "qrcode", prefix: "qr", rotate: false },
       ];
 
-      const results: Record<string, string> = {};
+      const results: Images = {};
+      const value = (name: string) => Number((cropSettings as unknown as Record<string, number>)[name]) || 0;
 
-      for (const { key, prefix } of regions) {
-        const cx = ((cropSettings as any)[`${prefix}_x`] / 100) * fullCanvas.width;
-        const cy = ((cropSettings as any)[`${prefix}_y`] / 100) * fullCanvas.height;
-        const cw = ((cropSettings as any)[`${prefix}_width`] / 100) * fullCanvas.width;
-        const ch = ((cropSettings as any)[`${prefix}_height`] / 100) * fullCanvas.height;
+      for (const { key, prefix, rotate } of regions) {
+        const cx = Math.round((value(`${prefix}_x`) / 100) * fullCanvas.width);
+        const cy = Math.round((value(`${prefix}_y`) / 100) * fullCanvas.height);
+        const cw = Math.max(1, Math.round((value(`${prefix}_width`) / 100) * fullCanvas.width));
+        const ch = Math.max(1, Math.round((value(`${prefix}_height`) / 100) * fullCanvas.height));
 
-        // Extract the crop region
-        const cropCanvas = document.createElement("canvas");
-        cropCanvas.width = cw;
-        cropCanvas.height = ch;
-        const cropCtx = cropCanvas.getContext("2d")!;
-        cropCtx.drawImage(fullCanvas, cx, cy, cw, ch, 0, 0, cw, ch);
-
-        // Rotate 90° right (clockwise)
-        const rotatedCanvas = document.createElement("canvas");
-        rotatedCanvas.width = ch; // swap dimensions
-        rotatedCanvas.height = cw;
-        const rotCtx = rotatedCanvas.getContext("2d")!;
-        rotCtx.translate(ch, 0);
-        rotCtx.rotate(Math.PI / 2);
-        rotCtx.drawImage(cropCanvas, 0, 0);
-
-        results[key] = rotatedCanvas.toDataURL("image/png");
+        const out = document.createElement("canvas");
+        out.width = rotate ? ch : cw;
+        out.height = rotate ? cw : ch;
+        const octx = out.getContext("2d")!;
+        octx.fillStyle = "#ffffff";
+        octx.fillRect(0, 0, out.width, out.height);
+        if (rotate) {
+          octx.translate(ch, 0);
+          octx.rotate(Math.PI / 2);
+        }
+        octx.drawImage(fullCanvas, cx, cy, cw, ch, 0, 0, cw, ch);
+        results[key] = rotate ? out.toDataURL("image/jpeg", 0.92) : out.toDataURL("image/png");
       }
 
-      const processed = results as Record<Tab, string>;
-      imageCache[cacheKey] = processed;
-      
-      // Also cache in localStorage for persistence
+      imageCache[cacheKey] = results;
       try {
-        localStorage.setItem(cacheKey, JSON.stringify(processed));
+        localStorage.setItem(cacheKey, JSON.stringify(results));
       } catch {
         // localStorage might be full, ignore
       }
-      
-      setProcessedImages(processed);
+      setProcessedImages(results);
     } catch (err) {
       console.error("PDF processing failed:", err);
     } finally {
@@ -154,71 +155,49 @@ const DocumentViewer = () => {
       const expired = new Date(parsed.expires_at) <= new Date();
       setIsExpired(expired);
       setDoc(parsed);
+      if (expired) return;
 
-      if (!expired) {
-        const cropSettingsStr = localStorage.getItem("rg_crop_settings");
-        let cropSettings: CropSettings | null = null;
+      let cropSettings: CropSettings | null = null;
+      const cropSettingsStr = localStorage.getItem("rg_crop_settings");
+      if (cropSettingsStr) {
+        try { cropSettings = JSON.parse(cropSettingsStr) as CropSettings; } catch { console.error("Failed to parse crop settings"); }
+      }
 
-        if (cropSettingsStr) {
-          try {
-            cropSettings = JSON.parse(cropSettingsStr) as CropSettings;
-          } catch {
-            console.error("Failed to parse crop settings");
-          }
-        }
+      // Images that came ready from the API win over cutting the sheet on the device.
+      if (parsed.front_image_url && parsed.back_image_url && parsed.qr_code_image_url) {
+        setSlides(["front", "back", "qrcode"]);
+        setProcessedImages({ front: parsed.front_image_url, back: parsed.back_image_url, qrcode: parsed.qr_code_image_url });
+        return;
+      }
 
-        const cacheKey = buildCropCacheKey(parsed, cropSettings);
+      setSlides(hasExtra(cropSettings) ? ["front", "back", "extra", "qrcode"] : ["front", "back", "qrcode"]);
+      const cacheKey = buildCropCacheKey(parsed, cropSettings);
 
-        // Try memory/localStorage cache with versioned key
-        if (imageCache[cacheKey]) {
-          setProcessedImages(imageCache[cacheKey]);
+      if (imageCache[cacheKey]) { setProcessedImages(imageCache[cacheKey]); return; }
+      const cachedImages = localStorage.getItem(cacheKey);
+      if (cachedImages) {
+        try {
+          const imgs = JSON.parse(cachedImages) as Images;
+          setProcessedImages(imgs);
+          imageCache[cacheKey] = imgs;
           return;
-        }
+        } catch { /* cut again */ }
+      }
 
-        const cachedImages = localStorage.getItem(cacheKey);
-        if (cachedImages) {
-          try {
-            const imgs = JSON.parse(cachedImages);
-            setProcessedImages(imgs);
-            imageCache[cacheKey] = imgs;
-            return;
-          } catch {}
-        }
-
-        // If has individual image URLs (pre-processed), use them directly
-        if (parsed.front_image_url && parsed.back_image_url && parsed.qr_code_image_url) {
-          setProcessedImages({
-            front: parsed.front_image_url,
-            back: parsed.back_image_url,
-            qrcode: parsed.qr_code_image_url,
-          });
-          return;
-        }
-
-        // If has PDF URL, process it with latest crop settings
-        if (parsed.original_pdf_url && cropSettings) {
-          processPdfCrops(parsed.original_pdf_url, cropSettings, cacheKey);
-        }
+      if (parsed.original_pdf_url && cropSettings) {
+        clearDocumentImageCaches(parsed.id);
+        processPdfCrops(parsed.original_pdf_url, cropSettings, cacheKey);
       }
     } catch { navigate("/"); }
   }, [navigate, processPdfCrops]);
 
+  useEffect(() => { setZoomed(false); }, [activeTab]);
+
   if (!doc) return null;
 
-  const updatedDate = new Date(doc.updated_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-  const updatedTime = new Date(doc.updated_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const expiresDate = new Date(doc.expires_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-
-  const now = new Date();
-  const expiresAt = new Date(doc.expires_at);
-  const daysRemaining = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-
-  const tabLabels: Record<Tab, string> = { front: "Frente", back: "Verso", qrcode: "QR Code" };
-
-  const getImageUrl = (): string | null => {
-    if (processedImages) return processedImages[activeTab] || null;
-    return null;
-  };
+  const daysRemaining = Math.ceil((new Date(doc.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  const isCnh = doc.document_type === "cnh";
 
   const handleLogout = () => {
     const docId = doc?.id;
@@ -231,14 +210,14 @@ const DocumentViewer = () => {
 
   if (isExpired) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center px-6">
+      <div className="min-h-[100dvh] bg-background flex flex-col items-center justify-center px-6">
         <div className="bg-card rounded-xl shadow-lg border border-border p-8 max-w-md w-full text-center">
           <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
             <AlertTriangle className="w-8 h-8 text-destructive" />
           </div>
-          <h1 className="text-xl font-bold text-foreground mb-2">RG Digital Expirado</h1>
+          <h1 className="text-xl font-bold text-foreground mb-2">{isCnh ? "CNH Náutica expirada" : "RG Digital Expirado"}</h1>
           <p className="text-muted-foreground mb-2">
-            Seu RG Digital expirou em <strong className="text-foreground">{expiresDate}</strong>.
+            Seu documento expirou em <strong className="text-foreground">{expiresDate}</strong>.
           </p>
           <p className="text-muted-foreground mb-6">
             Entre em contato com o vendedor para renovação do documento.
@@ -256,68 +235,110 @@ const DocumentViewer = () => {
     );
   }
 
-  const imageUrl = getImageUrl();
-  const isCnh = doc.document_type === "cnh";
-  const docTitle = isCnh ? "CNH Náutica" : "RG Digital";
+  const index = Math.max(0, slides.indexOf(activeTab));
+  const current = slides[index];
+  const go = (i: number) => { if (i >= 0 && i < slides.length) setActiveTab(slides[i]); };
+  const imageUrl = processedImages?.[current] || null;
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || zoomed) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) go(index + (dx < 0 ? 1 : -1));
+  };
+
+  const placeholder = processing ? (
+    <div className="flex flex-col items-center justify-center gap-3">
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <p className="text-sm text-muted-foreground">Processando documento...</p>
+    </div>
+  ) : (
+    <p className="text-sm text-muted-foreground">Documento não disponível</p>
+  );
 
   return (
-    <div className="min-h-screen bg-card flex flex-col">
-      <div className="flex items-center justify-between px-4 py-3">
-        <button onClick={() => navigate("/carteira")} className="text-primary font-medium text-sm">Fechar</button>
-        <h1 className="font-semibold text-foreground">{docTitle} — {tabLabels[activeTab]}</h1>
-        <button className="text-foreground"><MoreVertical className="w-5 h-5" /></button>
-      </div>
-      <div className="govbr-status-bar" />
-      <div className="flex items-center justify-center gap-2 py-3">
-        <CheckCircle className="w-5 h-5 text-accent" />
-        <span className="text-sm text-muted-foreground">Atualizado em {updatedDate} às {updatedTime}</span>
-      </div>
+    <div className="h-app bg-white flex flex-col overflow-hidden">
+      <header className="shrink-0 flex items-center justify-between pl-[8px] pr-[14px] pt-[10px]">
+        <img src={govbrLogo} alt="gov.br" className="h-[26px] w-auto object-contain" decoding="sync" />
+        <button type="button" onClick={() => navigate("/carteira")} aria-label="Fechar" className="p-1 text-primary">
+          <X className="w-[22px] h-[22px]" strokeWidth={2.2} />
+        </button>
+      </header>
+      <p className="shrink-0 self-center mt-[8px] bg-[#ffcd07] text-[#168821] text-[10px] leading-none px-[5px] py-[4px]">DOCUMENTO DE IDENTIFICAÇÃO</p>
 
       {daysRemaining <= 15 && daysRemaining > 0 && (
-        <div className="mx-4 mb-2 bg-secondary/10 border border-secondary/30 rounded-lg p-3 flex items-center gap-2">
-          <AlertTriangle className="w-5 h-5 text-secondary shrink-0" />
-          <span className="text-sm text-foreground">
-            Seu RG Digital expira em <strong>{daysRemaining} dia{daysRemaining !== 1 ? "s" : ""}</strong>. Entre em contato com o vendedor para renovação.
-          </span>
-        </div>
+        <p role="status" className="shrink-0 mx-4 mt-2 rounded bg-[#fff5c2] px-3 py-1.5 text-center text-[12px] text-[#333]">
+          Seu documento expira em <strong>{daysRemaining} dia{daysRemaining !== 1 ? "s" : ""}</strong>. Fale com o vendedor para renovar.
+        </p>
       )}
 
-      <div className="flex-1 flex items-center justify-center px-4 py-4 animate-fade-in">
-        <div className="w-full max-w-sm">
-          {processing ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-16">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              <p className="text-sm text-muted-foreground">Processando documento...</p>
+      <div className="flex-1 min-h-0 px-3 pt-3 pb-1" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {current === "qrcode" ? (
+          <div className="h-full flex flex-col items-center justify-between text-center font-bold text-[13px] leading-[1.45] text-[#1b1b1b] px-3 pb-4">
+            <p>
+              {isCnh
+                ? "Este documento digital pode ser utilizado para sua identificação."
+                : "Este documento digital pode ser utilizado para sua identificação, não sendo necessária a apresentação de documento complementar, conforme Decreto nº 10.977, de 23 de fevereiro de 2022."}
+            </p>
+            <div className={`min-h-0 flex-1 w-full flex items-center justify-center py-3 ${zoomed ? "overflow-auto" : ""}`}>
+              {imageUrl
+                ? <img src={imageUrl} alt="QR Code do documento" className={zoomed ? "w-full h-auto" : "w-[56%] max-h-full object-contain"} />
+                : placeholder}
             </div>
-          ) : imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={`RG Digital - ${tabLabels[activeTab]}`}
-              className="w-full rounded-xl shadow-2xl block"
-              style={{ maxHeight: "65vh", objectFit: "contain", display: "block", background: "transparent" }}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-3 py-16">
-              <p className="text-sm text-muted-foreground">Documento não disponível</p>
-            </div>
-          )}
-        </div>
+            <p className="max-w-[290px]">
+              {isCnh
+                ? "Verifique a autenticidade do documento lendo o QR code."
+                : "Verifique a autenticidade da Carteira de Identidade Nacional lendo o QR code com o aplicativo Carteira Identidade Nacional."}
+            </p>
+          </div>
+        ) : zoomed && imageUrl ? (
+          <div className="h-full overflow-auto overscroll-contain">
+            <img src={imageUrl} alt={`Documento - ${SLIDE_LABEL[current]} ampliado`} className="block w-[190%] max-w-none h-auto" />
+          </div>
+        ) : (
+          <div className="h-full flex items-center justify-center">
+            {imageUrl
+              ? <img src={imageUrl} alt={`Documento - ${SLIDE_LABEL[current]}`} className="max-w-full max-h-full object-contain" />
+              : placeholder}
+          </div>
+        )}
       </div>
-      <div className="border-t border-border bg-card">
-        <div className="flex items-center justify-around py-3">
-          {([
-            { tab: "front" as Tab, icon: User, label: "Frente" },
-            { tab: "back" as Tab, icon: CreditCard, label: "Verso" },
-            { tab: "qrcode" as Tab, icon: QrCode, label: "QR Code" },
-          ]).map(({ tab, icon: Icon, label }) => (
-            <button key={tab} onClick={() => setActiveTab(tab)}
-              className={`flex flex-col items-center gap-1 px-6 py-1 transition-colors ${activeTab === tab ? "govbr-tab-active" : "govbr-tab-inactive"}`}>
-              <Icon className="w-6 h-6" />
-              <span className="text-xs font-medium">{label}</span>
-            </button>
-          ))}
+
+      <div className="shrink-0 relative flex items-center justify-between px-4 pb-[10px]">
+        <button type="button" onClick={() => setZoomed((z) => !z)} aria-label={zoomed ? "Reduzir" : "Ampliar"} aria-pressed={zoomed}
+          className="w-[54px] h-[54px] rounded-[14px] bg-white text-[#555] shadow-[0_2px_8px_rgba(0,0,0,0.3)] flex items-center justify-center active:scale-95 transition-transform">
+          {zoomed ? <ZoomOut className="w-6 h-6" strokeWidth={2.6} /> : <ZoomIn className="w-6 h-6" strokeWidth={2.6} />}
+        </button>
+
+        <div className="flex-1 flex items-center justify-between pl-[10px] pr-[12px] text-[#0c326f]">
+          <button type="button" onClick={() => go(index - 1)} aria-label="Tela anterior"
+            className={`p-1 ${index === 0 ? "invisible" : ""}`}><ChevronLeft className="w-[18px] h-[18px]" strokeWidth={2.6} /></button>
+          <ol className="flex items-center gap-[13px]" aria-label="Telas do documento">
+            {slides.map((s, i) => (
+              <li key={s}>
+                <button type="button" onClick={() => go(i)} aria-label={SLIDE_LABEL[s]} aria-current={i === index ? "true" : undefined}
+                  className={`block w-[9px] h-[9px] rounded-full ${i === index ? "bg-[#2c4a85]" : "bg-[#9db3d3]"}`} />
+              </li>
+            ))}
+          </ol>
+          <button type="button" onClick={() => go(index + 1)} aria-label="Próxima tela"
+            className={`p-1 ${index === slides.length - 1 ? "invisible" : ""}`}><ChevronRight className="w-[18px] h-[18px]" strokeWidth={2.6} /></button>
         </div>
+
+        <span aria-hidden className="w-[54px] h-[54px] rounded-[14px] bg-[#168821] text-white shadow-[0_2px_8px_rgba(0,0,0,0.3)] flex items-center justify-center cursor-default select-none">
+          <MoreVertical className="w-6 h-6" strokeWidth={2.6} />
+        </span>
       </div>
+
+      <div className="shrink-0 h-[72px]" aria-hidden />
+      <BottomNav active="carteira" />
     </div>
   );
 };

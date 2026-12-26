@@ -14,8 +14,8 @@ const Wallet = () => {
   const expired = isExpired(doc);
 
   return (
-    <div className="min-h-screen bg-muted/60">
-      <div className="mx-auto max-w-md min-h-screen bg-card flex flex-col pb-24">
+    <div className="min-h-[100dvh] bg-muted/60">
+      <div className="mx-auto max-w-md min-h-[100dvh] bg-card flex flex-col pb-24">
         <header className="bg-[hsl(var(--govbr-blue-dark))] text-primary-foreground flex items-center px-4 py-4 relative">
           <button type="button" onClick={() => navigate("/inicio")} aria-label="Voltar" className="absolute left-3">
             <ChevronLeft className="w-6 h-6" />

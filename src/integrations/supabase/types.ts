@@ -107,6 +107,10 @@ export type Database = {
           back_x: number
           back_y: number
           created_at: string
+          extra_height: number
+          extra_width: number
+          extra_x: number
+          extra_y: number
           front_height: number
           front_width: number
           front_x: number
@@ -126,6 +130,10 @@ export type Database = {
           back_x?: number
           back_y?: number
           created_at?: string
+          extra_height?: number
+          extra_width?: number
+          extra_x?: number
+          extra_y?: number
           front_height?: number
           front_width?: number
           front_x?: number
@@ -144,6 +152,10 @@ export type Database = {
           back_x?: number
           back_y?: number
           created_at?: string
+          extra_height?: number
+          extra_width?: number
+          extra_x?: number
+          extra_y?: number
           front_height?: number
           front_width?: number
           front_x?: number

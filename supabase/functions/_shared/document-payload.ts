@@ -36,4 +36,4 @@ export function pendingDocument(doc: Row, docType: DocType) {
 }
 
 export const CROP_COLUMNS =
-  "front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height";
+  "front_x, front_y, front_width, front_height, back_x, back_y, back_width, back_height, qr_x, qr_y, qr_width, qr_height, extra_x, extra_y, extra_width, extra_height";
